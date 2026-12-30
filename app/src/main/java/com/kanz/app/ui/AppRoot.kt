@@ -100,13 +100,26 @@ fun AppRoot() {
                     }
                 },
             )
-            Stage.Library -> LibraryScreen(
-                photos = remember { MediaStoreSource(activity).load() },
-                localBytes = 0L,
-                cloudBytes = 0L,
-                onUpload = {},
-                onOpenSettings = {},
-            )
+            Stage.Library -> {
+                val photos = remember { MediaStoreSource(activity).load() }
+                var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                LibraryScreen(
+                    photos = photos,
+                    localBytes = photos.sumOf { it.sizeBytes },
+                    cloudBytes = session.uploadedBytes,
+                    onUpload = {
+                        if (progress == null) {
+                            progress = 0 to photos.size
+                            scope.launch {
+                                session.loadIndex(client)
+                                session.uploadAll(photos, client) { done, total -> progress = done to total }
+                                progress = null
+                            }
+                        }
+                    },
+                    onOpenSettings = {},
+                )
+            }
             Stage.Welcome -> WelcomeBody(
                 busy = busy,
                 message = message,

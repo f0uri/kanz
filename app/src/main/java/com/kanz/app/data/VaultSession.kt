@@ -6,6 +6,8 @@ import com.kanz.app.crypto.KeyWrappers
 import com.kanz.app.crypto.RecoveryPhrase
 import com.kanz.app.crypto.VaultCrypto
 import com.kanz.app.net.WorkerClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -18,6 +20,15 @@ class VaultSession(private val context: Context) {
 
     @Volatile
     var masterKey: ByteArray? = null
+        private set
+
+    /** The encrypted library index, decrypted in memory while the vault is open. */
+    @Volatile
+    var index: VaultIndex = VaultIndex()
+        private set
+
+    @Volatile
+    var uploadedBytes: Long = 0L
         private set
 
     val isUnlocked: Boolean get() = masterKey != null
@@ -65,6 +76,42 @@ class VaultSession(private val context: Context) {
             masterKey = deviceKeyStore.open(masterKeyFile.readBytes())
             true
         }.getOrDefault(false)
+    }
+
+    suspend fun loadIndex(client: WorkerClient): Result<Unit> = runCatching {
+        val master = masterKey ?: error("locked")
+        val blob = client.getIndex()
+        index = if (blob == null) VaultIndex() else IndexCodec.decode(blob, master)
+        uploadedBytes = index.entries.sumOf { it.sizeBytes }
+    }
+
+    suspend fun saveIndex(client: WorkerClient): Result<Unit> = runCatching {
+        val master = masterKey ?: error("locked")
+        client.putIndex(IndexCodec.encode(index, master))
+    }
+
+    /** Encrypts and uploads every item, then publishes the index once at the end. */
+    suspend fun uploadAll(
+        photos: List<PhotoItem>,
+        client: WorkerClient,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Result<Int> = runCatching {
+        val master = masterKey ?: error("locked")
+        val uploader = Uploader(context)
+        var done = 0
+        withContext(Dispatchers.IO) {
+            for (photo in photos) {
+                val result = uploader.upload(photo, master, client)
+                result.getOrNull()?.let { entry ->
+                    index = IndexCodec.add(index, entry)
+                    uploadedBytes += entry.sizeBytes
+                    done++
+                    onProgress(done, photos.size)
+                }
+            }
+            saveIndex(client).getOrThrow()
+        }
+        done
     }
 
     fun forgetDeviceCopy() {
