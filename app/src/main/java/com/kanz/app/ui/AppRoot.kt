@@ -45,7 +45,7 @@ private sealed interface Stage {
     data object Locked : Stage
     data object Welcome : Stage
     data object Passphrase : Stage
-    data class Recovery(val passphrase: CharArray, val words: List<String>) : Stage
+    data class Recovery(val passphrase: CharArray, val words: List<String>, val masterKey: ByteArray) : Stage
     data object Library : Stage
 }
 
@@ -79,8 +79,9 @@ fun AppRoot() {
         when (stage) {
             Stage.Locked -> LockedBody()
             Stage.Passphrase -> PassphraseScreen(onContinue = { passphrase ->
-                val words = RecoveryPhrase.encode(VaultCrypto.newMasterKey(), session.wordlist())
-                stage = Stage.Recovery(passphrase, words)
+                val master = VaultCrypto.newMasterKey()
+                val words = RecoveryPhrase.encode(master, session.wordlist())
+                stage = Stage.Recovery(passphrase, words, master)
             })
             is Stage.Recovery -> RecoveryScreen(
                 words = (stage as Stage.Recovery).words,
@@ -88,7 +89,7 @@ fun AppRoot() {
                     val recovery = stage as Stage.Recovery
                     busy = true
                     scope.launch {
-                        val done = session.createVault(recovery.passphrase, recovery.words, client)
+                        val done = session.createVault(recovery.masterKey, recovery.passphrase, recovery.words, client)
                         busy = false
                         if (done.isSuccess) {
                             stage = Stage.Library

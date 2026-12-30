@@ -29,11 +29,11 @@ class VaultSession(private val context: Context) {
 
     /** Creates the master key, wraps it with both secrets, uploads the wrappers, seals it locally. */
     suspend fun createVault(
+        master: ByteArray,
         passphrase: CharArray,
         recoveryWords: List<String>,
         client: WorkerClient,
     ): Result<Unit> = runCatching {
-        val master = VaultCrypto.newMasterKey()
         val wrapped = KeyWrappers.create(master, passphrase, recoveryWords)
         client.putWrappedKey(KeyWrappers.encode(wrapped))
         masterKeyFile.writeBytes(deviceKeyStore.seal(master))
