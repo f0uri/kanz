@@ -13,7 +13,7 @@
  */
 
 export interface Env {
-  KANZ_KV: KVNamespace;
+  VAULT: DurableObjectNamespace;
   GOOGLE_CLIENT_ID: string;
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_WEBHOOK_SECRET: string;
@@ -57,10 +57,36 @@ async function telegram(env: Env, method: string, body: FormData | Record<string
   return payload.result;
 }
 
+type VaultOp =
+  | { op: "get"; key: string }
+  | { op: "put"; key: string; value: string }
+  | { op: "linkCreate"; code: string; sub: string; expiresAt: number }
+  | { op: "linkResolve"; code: string; chatId: number };
+
+function vaultStub(env: Env, sub: string): DurableObjectStub {
+  return env.VAULT.get(env.VAULT.idFromName(sub));
+}
+
+async function vaultCall(env: Env, sub: string, op: VaultOp): Promise<Response> {
+  return vaultStub(env, sub).fetch("https://vault.internal/op", {
+    method: "POST",
+    body: JSON.stringify(op),
+  });
+}
+
+async function vaultGet(env: Env, sub: string, key: string): Promise<Response> {
+  return vaultCall(env, sub, { op: "get", key });
+}
+
+async function vaultPut(env: Env, sub: string, key: string, value: string): Promise<void> {
+  const res = await vaultCall(env, sub, { op: "put", key, value });
+  if (!res.ok) throw new Error("vault_put_failed");
+}
+
 async function chatFor(env: Env, sub: string): Promise<number | null> {
-  const raw = await env.KANZ_KV.get(`meta:${sub}`);
-  if (!raw) return null;
-  const meta = JSON.parse(raw) as { chatId?: number };
+  const res = await vaultGet(env, sub, "meta");
+  if (res.status === 404) return null;
+  const meta = (await res.json()) as { chatId?: number };
   return meta.chatId ?? null;
 }
 
@@ -68,6 +94,82 @@ function randomCode(): string {
   const digits = new Uint32Array(1);
   crypto.getRandomValues(digits);
   return String(100000 + (digits[0]! % 900000));
+}
+
+
+function toBase64(bytes: ArrayBuffer): string {
+  const view = new Uint8Array(bytes);
+  let binary = "";
+  const step = 0x8000;
+  for (let index = 0; index < view.length; index += step) {
+    binary += String.fromCharCode(...view.subarray(index, index + step));
+  }
+  return btoa(binary);
+}
+
+function fromBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+async function resolveLink(env: Env, code: string, chatId: number): Promise<boolean> {
+  const index = await env.VAULT.get(env.VAULT.idFromName("link-index")).fetch("https://vault.internal/op", {
+    method: "POST",
+    body: JSON.stringify({ op: "linkResolve", code, chatId } satisfies VaultOp),
+  });
+  if (!index.ok) return false;
+  const resolved = (await index.json()) as { sub?: string };
+  if (!resolved.sub) return false;
+  await vaultPut(env, resolved.sub, "meta", JSON.stringify({ chatId, createdAt: Date.now() }));
+  return true;
+}
+
+/**
+ * One Durable Object per Google account holds that account's small state: the wrapped
+ * master key, the encrypted index, the Telegram chat binding, and pending link codes.
+ * SQLite-backed, so it needs no KV namespace and no extra provisioning.
+ */
+export class VaultStore {
+  private readonly sql: SqlStorage;
+
+  constructor(state: DurableObjectState, _env: Env) {
+    this.sql = state.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated_at INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS links (code TEXT PRIMARY KEY, sub TEXT NOT NULL, expires_at INTEGER NOT NULL)`);
+  }
+
+  async fetch(req: Request): Promise<Response> {
+    const op = (await req.json()) as VaultOp;
+    if (op.op === "get") {
+      for (const row of this.sql.exec<{ v: string }>("SELECT v FROM kv WHERE k = ?", op.key)) {
+        return new Response(row.v, { headers: { "content-type": "text/plain" } });
+      }
+      return new Response("missing", { status: 404 });
+    }
+    if (op.op === "put") {
+      this.sql.exec("INSERT OR REPLACE INTO kv (k, v, updated_at) VALUES (?, ?, ?)", op.key, op.value, Date.now());
+      return json({ ok: true });
+    }
+    if (op.op === "linkCreate") {
+      this.sql.exec("DELETE FROM links WHERE expires_at < ?", Date.now());
+      this.sql.exec("INSERT OR REPLACE INTO links (code, sub, expires_at) VALUES (?, ?, ?)", op.code, op.sub, op.expiresAt);
+      return json({ ok: true });
+    }
+    if (op.op === "linkResolve") {
+      for (const row of this.sql.exec<{ sub: string; expires_at: number }>(
+        "SELECT sub, expires_at FROM links WHERE code = ?",
+        op.code,
+      )) {
+        if (row.expires_at < Date.now()) return json({ sub: null });
+        this.sql.exec("DELETE FROM links WHERE code = ?", op.code);
+        return json({ sub: row.sub });
+      }
+      return json({ sub: null });
+    }
+    return json({ error: "unknown_op" }, 400);
+  }
 }
 
 export default {
@@ -87,20 +189,11 @@ export default {
       const match = /^\/start\s+(\d{6})$/.exec(text.trim());
       if (chatId && match) {
         const code = match[1]!;
-        const pendingRaw = await env.KANZ_KV.get(`link:${code}`);
-        if (pendingRaw) {
-          const pending = JSON.parse(pendingRaw) as { sub: string; expiresAt: number };
-          if (pending.expiresAt > Date.now()) {
-            await env.KANZ_KV.put(`meta:${pending.sub}`, JSON.stringify({ chatId, createdAt: Date.now() }));
-            await env.KANZ_KV.delete(`link:${code}`);
-            await telegram(env, "sendMessage", {
-              chat_id: chatId,
-              text: "خزنة مربوطة. تقدر ترجع للتطبيق.",
-            });
-            return json({ ok: true });
-          }
-        }
-        await telegram(env, "sendMessage", { chat_id: chatId, text: "الرمز ماشي صالح ولا فات وقتو." });
+        const linked = await resolveLink(env, code, chatId);
+        await telegram(env, "sendMessage", {
+          chat_id: chatId,
+          text: linked ? "خزنة مربوطة. تقدر ترجع للتطبيق." : "الرمز ماشي صالح ولا فات وقتو.",
+        });
         return json({ ok: true });
       }
       return json({ ok: true });
@@ -112,9 +205,11 @@ export default {
 
     if (path === "/v1/link/start" && req.method === "POST") {
       const code = randomCode();
-      await env.KANZ_KV.put(`link:${code}`, JSON.stringify({ sub, expiresAt: Date.now() + 10 * 60 * 1000 }), {
-        expirationTtl: 600,
+      const res = await env.VAULT.get(env.VAULT.idFromName("link-index")).fetch("https://vault.internal/op", {
+        method: "POST",
+        body: JSON.stringify({ op: "linkCreate", code, sub, expiresAt: Date.now() + 10 * 60 * 1000 } satisfies VaultOp),
       });
+      if (!res.ok) return json({ error: "link_create_failed" }, 500);
       return json({ code, botHint: "send /start " + code });
     }
 
@@ -124,28 +219,30 @@ export default {
 
     if (path === "/v1/key") {
       if (req.method === "GET") {
-        const blob = await env.KANZ_KV.get(`key:${sub}`);
-        if (!blob) return json({ error: "no_key" }, 404);
-        return new Response(blob, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
+        const res = await vaultGet(env, sub, "key");
+        if (res.status === 404) return json({ error: "no_key" }, 404);
+        const bytes = fromBase64(await res.text());
+        return new Response(bytes, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
       }
       if (req.method === "PUT") {
         const body = await req.arrayBuffer();
         if (body.byteLength === 0 || body.byteLength > 64 * 1024) return json({ error: "bad_key_blob" }, 400);
-        await env.KANZ_KV.put(`key:${sub}`, body);
+        await vaultPut(env, sub, "key", toBase64(body));
         return json({ ok: true, bytes: body.byteLength });
       }
     }
 
     if (path === "/v1/index") {
       if (req.method === "GET") {
-        const blob = await env.KANZ_KV.get(`index:${sub}`);
-        if (!blob) return json({ error: "no_index" }, 404);
-        return new Response(blob, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
+        const res = await vaultGet(env, sub, "index");
+        if (res.status === 404) return json({ error: "no_index" }, 404);
+        const bytes = fromBase64(await res.text());
+        return new Response(bytes, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
       }
       if (req.method === "PUT") {
         const body = await req.arrayBuffer();
         if (body.byteLength === 0 || body.byteLength > 20 * 1024 * 1024) return json({ error: "bad_index_blob" }, 400);
-        await env.KANZ_KV.put(`index:${sub}`, body);
+        await vaultPut(env, sub, "index", toBase64(body));
         return json({ ok: true, bytes: body.byteLength });
       }
     }
