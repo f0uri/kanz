@@ -12,6 +12,8 @@ class RecoveryPhraseTest {
         RecoveryPhrase.loadWordlist(stream.bufferedReader().readText())
     }
 
+    private fun randomKey() = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+
     @Test
     fun `all zero entropy encodes to the standard phrase`() {
         val words = RecoveryPhrase.encode(ByteArray(32), wordlist)
@@ -23,7 +25,7 @@ class RecoveryPhraseTest {
 
     @Test
     fun `a random key round trips`() {
-        val master = VaultCrypto.newMasterKey()
+        val master = randomKey()
         val words = RecoveryPhrase.encode(master, wordlist)
         val decoded = RecoveryPhrase.decode(words, wordlist)
         assertArrayEquals(master, decoded)
@@ -31,7 +33,7 @@ class RecoveryPhraseTest {
 
     @Test
     fun `a swapped word is rejected`() {
-        val master = VaultCrypto.newMasterKey()
+        val master = randomKey()
         val words = RecoveryPhrase.encode(master, wordlist).toMutableList()
         words[5] = if (words[5] == "zoo") "zone" else "zoo"
         assertNull(RecoveryPhrase.decode(words, wordlist))
@@ -39,7 +41,7 @@ class RecoveryPhraseTest {
 
     @Test
     fun `a wrong word count is rejected`() {
-        val master = VaultCrypto.newMasterKey()
+        val master = randomKey()
         val words = RecoveryPhrase.encode(master, wordlist).dropLast(1)
         assertNull(RecoveryPhrase.decode(words, wordlist))
     }

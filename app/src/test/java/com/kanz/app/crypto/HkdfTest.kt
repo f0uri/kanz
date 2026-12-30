@@ -19,18 +19,19 @@ class HkdfTest {
 
     @Test
     fun `purpose separation gives different keys`() {
-        val master = VaultCrypto.newMasterKey()
-        val file = VaultCrypto.fileKey(master, VaultCrypto.newSalt())
-        val meta = VaultCrypto.metadataKey(master)
-        assertFalse(file.contentEquals(meta))
+        val master = randomKey()
+        val salt = ByteArray(16) { 7 }
+        assertFalse(Hkdf.derive(master, salt, "kanz-file-v1").contentEquals(Hkdf.derive(master, ByteArray(0), "kanz-meta-v1")))
     }
 
     @Test
     fun `same salt and purpose reproduce the same key`() {
-        val master = VaultCrypto.newMasterKey()
-        val salt = VaultCrypto.newSalt()
-        assertArrayEquals(VaultCrypto.fileKey(master, salt), VaultCrypto.fileKey(master, salt))
+        val master = randomKey()
+        val salt = ByteArray(16) { 3 }
+        assertArrayEquals(Hkdf.derive(master, salt, "kanz-file-v1"), Hkdf.derive(master, salt, "kanz-file-v1"))
     }
+
+    private fun randomKey() = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
 
     private fun hex(value: String) = ByteArray(value.length / 2) { index ->
         value.substring(index * 2, index * 2 + 2).toInt(16).toByte()
