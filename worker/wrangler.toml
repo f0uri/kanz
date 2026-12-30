@@ -1,0 +1,14 @@
+name = "kanz-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+kv_namespaces = [
+  { binding = "KANZ_KV", id = "REPLACE_WITH_KV_ID" }
+]
+
+[vars]
+GOOGLE_CLIENT_ID = "REPLACE_WITH_WEB_CLIENT_ID"
+
+# Secrets, set with `wrangler secret put`, never in this file:
+#   TELEGRAM_BOT_TOKEN       the bot token from BotFather
+#   TELEGRAM_WEBHOOK_SECRET  random string Telegram must send back on webhook calls

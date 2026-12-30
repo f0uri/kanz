@@ -1,0 +1,75 @@
+name: android
+
+on:
+  push:
+    branches: [main]
+    tags: ['apk-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KANZ_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "KANZ_KEYSTORE_BASE64 is missing"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kanz-release.jks"
+
+      - name: Write signing and build properties
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KANZ_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KANZ_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KANZ_KEY_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.KANZ_GOOGLE_CLIENT_ID }}
+          WORKER_URL: ${{ secrets.KANZ_WORKER_URL }}
+        run: |
+          cat >> gradle.properties <<PROPS
+          kanz.keystoreFile=$RUNNER_TEMP/kanz-release.jks
+          kanz.keystorePassword=$KEYSTORE_PASSWORD
+          kanz.keyAlias=$KEY_ALIAS
+          kanz.keyPassword=$KEY_PASSWORD
+          kanz.googleClientId=$GOOGLE_CLIENT_ID
+          kanz.workerUrl=$WORKER_URL
+          PROPS
+
+      - name: Unit tests
+        run: gradle :app:testReleaseUnitTest --no-daemon
+
+      - name: Assemble release
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: Name the artifact
+        id: artifact
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "path=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+          echo "name=kanz-$VERSION.apk" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kanz-apk
+          path: ${{ steps.artifact.outputs.path }}
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/apk-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.artifact.outputs.path }}
+          name: Kanz ${{ github.ref_name }}
+          body: Built from ${{ github.sha }} by GitHub Actions.

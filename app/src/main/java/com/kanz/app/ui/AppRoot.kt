@@ -1,0 +1,173 @@
+package com.kanz.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import com.kanz.app.BuildConfig
+import kotlinx.coroutines.launch
+
+private sealed interface Stage {
+    data object Locked : Stage
+    data object Welcome : Stage
+}
+
+@Composable
+fun AppRoot() {
+    val activity = LocalContext.current as FragmentActivity
+    val scope = rememberCoroutineScope()
+    var stage by remember { mutableStateOf<Stage>(Stage.Locked) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        promptUnlock(
+            activity = activity,
+            onUnlocked = { stage = Stage.Welcome },
+            onCancelled = { stage = Stage.Welcome },
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF14232B), Color(0xFF0B0B0C), Color(0xFF0B0B0C))
+                )
+            )
+    ) {
+        when (stage) {
+            Stage.Locked -> LockedBody()
+            Stage.Welcome -> WelcomeBody(
+                busy = busy,
+                message = message,
+                onSignIn = {
+                    if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isEmpty()) {
+                        message = "إعدادات الدخول ناقصة فهاد النسخة"
+                        return@WelcomeBody
+                    }
+                    busy = true
+                    message = null
+                    scope.launch {
+                        val result = signInWithGoogle(activity, BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                        busy = false
+                        message = result.fold(
+                            onSuccess = { "تم الدخول" },
+                            onFailure = { "ما تسجلاتش. عاود المحاولة." },
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LockedBody() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Filled.Lock, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(40.dp))
+        Spacer(Modifier.height(18.dp))
+        Text("الخزنة مقفولة", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "دير البصمة باش تفتح",
+            style = MaterialTheme.typography.bodyMedium,
+            color = KanzColors.TextSoft,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun WelcomeBody(busy: Boolean, message: String?, onSignIn: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = 26.dp, end = 26.dp, top = 96.dp, bottom = 40.dp),
+    ) {
+        GlassSurface(modifier = Modifier.size(70.dp), radius = 24.dp) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Lock, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(28.dp))
+            }
+        }
+        Spacer(Modifier.height(26.dp))
+        Text(
+            "صورك مشفّرة، محفوظة،\nوماشي فالتليفون",
+            style = MaterialTheme.typography.displaySmall,
+            color = KanzColors.Text,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "كتشفر فالتليفون قبل ما تطلع. اللي كيوصل للسيرفر شيفرة، ماشي صورة.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = KanzColors.TextSoft,
+            modifier = Modifier.fillMaxWidth(0.92f),
+        )
+        Spacer(Modifier.weight(1f))
+        Button(
+            onClick = onSignIn,
+            enabled = !busy,
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = KanzColors.Ink),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+        ) {
+            Text("الدخول بحساب جوجل", style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "الحساب كيعرّف شكون نتا. الصور كتبقى مشفرة بمفتاح عندك انت.",
+            style = MaterialTheme.typography.bodySmall,
+            color = KanzColors.TextFaint,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (message != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = KanzColors.Accent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
