@@ -34,11 +34,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import com.kanz.app.BuildConfig
+import com.kanz.app.crypto.RecoveryPhrase
+import com.kanz.app.crypto.VaultCrypto
+import com.kanz.app.data.MediaStoreSource
+import com.kanz.app.data.VaultSession
+import com.kanz.app.net.WorkerClient
 import kotlinx.coroutines.launch
 
 private sealed interface Stage {
     data object Locked : Stage
     data object Welcome : Stage
+    data object Passphrase : Stage
+    data class Recovery(val passphrase: CharArray, val words: List<String>) : Stage
+    data object Library : Stage
 }
 
 @Composable
@@ -48,6 +56,8 @@ fun AppRoot() {
     var stage by remember { mutableStateOf<Stage>(Stage.Locked) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val session = remember { VaultSession(activity.applicationContext) }
+    val client = remember { WorkerClient(BuildConfig.WORKER_BASE_URL) }
 
     LaunchedEffect(Unit) {
         promptUnlock(
@@ -68,6 +78,34 @@ fun AppRoot() {
     ) {
         when (stage) {
             Stage.Locked -> LockedBody()
+            Stage.Passphrase -> PassphraseScreen(onContinue = { passphrase ->
+                val words = RecoveryPhrase.encode(VaultCrypto.newMasterKey(), session.wordlist())
+                stage = Stage.Recovery(passphrase, words)
+            })
+            is Stage.Recovery -> RecoveryScreen(
+                words = (stage as Stage.Recovery).words,
+                onDone = {
+                    val recovery = stage as Stage.Recovery
+                    busy = true
+                    scope.launch {
+                        val done = session.createVault(recovery.passphrase, recovery.words, client)
+                        busy = false
+                        if (done.isSuccess) {
+                            stage = Stage.Library
+                        } else {
+                            message = "ما تسجلتش الخزنة. عاود المحاولة."
+                            stage = Stage.Welcome
+                        }
+                    }
+                },
+            )
+            Stage.Library -> LibraryScreen(
+                photos = remember { MediaStoreSource(activity).load() },
+                localBytes = 0L,
+                cloudBytes = 0L,
+                onUpload = {},
+                onOpenSettings = {},
+            )
             Stage.Welcome -> WelcomeBody(
                 busy = busy,
                 message = message,
@@ -81,9 +119,12 @@ fun AppRoot() {
                     scope.launch {
                         val result = signInWithGoogle(activity, BuildConfig.GOOGLE_WEB_CLIENT_ID)
                         busy = false
-                        message = result.fold(
-                            onSuccess = { "تم الدخول" },
-                            onFailure = { "ما تسجلاتش. عاود المحاولة." },
+                        result.fold(
+                            onSuccess = { token ->
+                                client.setToken(token)
+                                stage = Stage.Passphrase
+                            },
+                            onFailure = { message = "ما تسجلاتش. عاود المحاولة." },
                         )
                     }
                 },
