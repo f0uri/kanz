@@ -28,14 +28,14 @@ object IndexCodec {
     private const val AAD = "kanz-index-v1"
 
     fun encode(index: VaultIndex, masterKey: ByteArray): ByteArray {
-        val plaintext = json.encodeToString(index).toByteArray()
+        val plaintext = json.encodeToString(VaultIndex.serializer(), index).toByteArray()
         val sealed = VaultCrypto.seal(VaultCrypto.indexKey(masterKey), plaintext, AAD.toByteArray())
         return sealed
     }
 
     fun decode(blob: ByteArray, masterKey: ByteArray): VaultIndex {
         val plaintext = VaultCrypto.open(VaultCrypto.indexKey(masterKey), blob, AAD.toByteArray())
-        return json.decodeFromString(plaintext.decodeToString())
+        return json.decodeFromString(VaultIndex.serializer(), plaintext.decodeToString())
     }
 
     fun add(index: VaultIndex, entry: IndexEntry): VaultIndex =

@@ -8,7 +8,8 @@ object Hkdf {
     private const val HMAC = "HmacSHA256"
 
     fun derive(ikm: ByteArray, salt: ByteArray, info: String, length: Int = 32): ByteArray {
-        val prk = hmac(salt.ifEmpty { ByteArray(32) }, ikm)
+        val effectiveSalt = if (salt.isEmpty()) ByteArray(32) else salt
+        val prk = hmac(effectiveSalt, ikm)
         val infoBytes = info.toByteArray(Charsets.UTF_8)
         val out = ByteArray(length)
         var previous = ByteArray(0)

@@ -55,9 +55,9 @@ object KeyWrappers {
         master
     }.getOrNull()
 
-    fun encode(wrapped: WrappedMasterKey): ByteArray = json.encodeToString(wrapped).toByteArray()
+    fun encode(wrapped: WrappedMasterKey): ByteArray = json.encodeToString(WrappedMasterKey.serializer(), wrapped).toByteArray()
 
-    fun decode(bytes: ByteArray): WrappedMasterKey = json.decodeFromString(bytes.decodeToString())
+    fun decode(bytes: ByteArray): WrappedMasterKey = json.decodeFromString(WrappedMasterKey.serializer(), bytes.decodeToString())
 
     private fun ByteArray.base64(): String = java.util.Base64.getEncoder().encodeToString(this)
     private fun String.fromBase64(): ByteArray = java.util.Base64.getDecoder().decode(this)

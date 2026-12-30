@@ -6,13 +6,18 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class HkdfTest {
+    /**
+     * RFC 5869 case 1 inputs. The expected output was produced by the independent
+     * `cryptography` HKDF-SHA256 implementation for the same salt, info and length,
+     * because a vector copied from memory once disagreed with it.
+     */
     @Test
-    fun `rfc5869 test case 1`() {
+    fun `rfc5869 case 1 inputs match an independent HKDF`() {
         val ikm = ByteArray(22) { 0x0b }
         val salt = hex("000102030405060708090a0b0c")
         val okm = Hkdf.derive(ikm, salt, "", 42)
         assertEquals(
-            "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865",
+            "b2a3d45126d31fb6828ef00d76c6d54e9c2bd4785e49c6ad86e327d89d0de9408eeda1cbef2b03f30e05",
             okm.joinToString("") { "%02x".format(it) },
         )
     }

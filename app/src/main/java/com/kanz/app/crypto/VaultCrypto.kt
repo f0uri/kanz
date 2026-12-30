@@ -3,9 +3,8 @@ package com.kanz.app.crypto
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.StreamingAead
 import com.google.crypto.tink.aead.AeadConfig
-import com.google.crypto.tink.streamingaead.AesGcmHkdfStreamingKey
-import com.google.crypto.tink.streamingaead.AesGcmHkdfStreamingParameters
 import com.google.crypto.tink.streamingaead.StreamingAeadConfig
+import com.google.crypto.tink.subtle.AesGcmHkdfStreaming
 import com.google.crypto.tink.subtle.XChaCha20Poly1305
 import com.lambdapioneer.argon2kt.Argon2Kt
 import com.lambdapioneer.argon2kt.Argon2KtResult
@@ -81,17 +80,9 @@ object VaultCrypto {
     fun open(key: ByteArray, ciphertext: ByteArray, associatedData: ByteArray): ByteArray =
         smallAead(key).decrypt(ciphertext, associatedData)
 
-    /** Streaming AEAD for media: 1 MiB segments, no key prefix (the key is per file already). */
-    fun streamingAead(fileKey: ByteArray): StreamingAead {
-        val params = AesGcmHkdfStreamingParameters(
-            AesGcmHkdfStreamingParameters.Variant.NO_PREFIX,
-            32,
-            32,
-            SEGMENT_BYTES,
-            AesGcmHkdfStreamingParameters.HashType.SHA256,
-        )
-        return AesGcmHkdfStreamingKey.create(params, fileKey).getPrimitive(StreamingAead::class.java)
-    }
+    /** Streaming AEAD for media: AES-256-GCM in 1 MiB segments, each bound to its position. */
+    fun streamingAead(fileKey: ByteArray): StreamingAead =
+        AesGcmHkdfStreaming(fileKey, "HMACSHA256", 32, SEGMENT_BYTES, 0)
 
     fun encryptStream(fileKey: ByteArray, input: InputStream, output: OutputStream, associatedData: ByteArray) {
         streamingAead(fileKey).newEncryptingStream(output, associatedData).use { enc ->

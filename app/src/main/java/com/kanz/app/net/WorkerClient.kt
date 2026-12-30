@@ -34,13 +34,13 @@ class WorkerClient(private val baseUrl: String) {
     fun hasToken(): Boolean = !idToken.isNullOrEmpty()
 
     @Serializable
-    private data class LinkStart(val code: String, val botHint: String)
+    data class LinkStart(val code: String, val botHint: String)
 
     @Serializable
-    private data class LinkStatus(val linked: Boolean)
+    data class LinkStatus(val linked: Boolean)
 
     @Serializable
-    private data class ChunkReceipt(val telegramFileId: String, val bytes: Long)
+    data class ChunkReceipt(val telegramFileId: String, val bytes: Long)
 
     suspend fun startLink(): LinkStart = withContext(Dispatchers.IO) {
         val request = authorized("/v1/link/start").post(ByteArray(0).toRequestBody(null)).build()
