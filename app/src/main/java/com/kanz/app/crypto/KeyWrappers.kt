@@ -59,6 +59,6 @@ object KeyWrappers {
 
     fun decode(bytes: ByteArray): WrappedMasterKey = json.decodeFromString(bytes.decodeToString())
 
-    private fun ByteArray.base64(): String = android.util.Base64.encodeToString(this, android.util.Base64.NO_WRAP)
-    private fun String.fromBase64(): ByteArray = android.util.Base64.decode(this, android.util.Base64.NO_WRAP)
+    private fun ByteArray.base64(): String = java.util.Base64.getEncoder().encodeToString(this)
+    private fun String.fromBase64(): ByteArray = java.util.Base64.getDecoder().decode(this)
 }
