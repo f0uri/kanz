@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 @Composable
-fun RecoveryScreen(words: List<String>, onDone: () -> Unit) {
+fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
     var confirmed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
@@ -131,7 +131,7 @@ fun RecoveryScreen(words: List<String>, onDone: () -> Unit) {
         Spacer(Modifier.weight(1f))
         Button(
             onClick = onDone,
-            enabled = confirmed,
+            enabled = confirmed && !busy,
             shape = RoundedCornerShape(999.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = KanzColors.Ink),
             modifier = Modifier

@@ -112,6 +112,7 @@ fun AppRoot() {
             })
             is Stage.Recovery -> RecoveryScreen(
                 words = (stage as Stage.Recovery).words,
+                busy = busy,
                 onDone = {
                     val recovery = stage as Stage.Recovery
                     busy = true
@@ -121,7 +122,9 @@ fun AppRoot() {
                         if (done.isSuccess) {
                             stage = Stage.Link
                         } else {
-                            message = "تعذر إنشاء الخزنة"
+                            // The step name is kept short on screen and full in the crash report.
+                            val reason = done.exceptionOrNull()?.message?.take(120)
+                            message = if (reason.isNullOrBlank()) "تعذر إنشاء الخزنة" else reason
                             stage = Stage.Welcome
                         }
                     }
