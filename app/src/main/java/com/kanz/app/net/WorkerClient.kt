@@ -112,6 +112,7 @@ class WorkerClient(private val baseUrl: String) {
     }
 
     private fun authorized(path: String): Request.Builder {
+        if (baseUrl.isBlank()) throw IOException("worker_url_missing")
         val token = idToken ?: throw IOException("not_signed_in")
         return Request.Builder()
             .url(baseUrl.trimEnd('/') + path)

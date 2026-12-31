@@ -62,6 +62,8 @@ private sealed interface Stage {
 fun AppRoot() {
     val activity = LocalContext.current as FragmentActivity
     val scope = rememberCoroutineScope()
+    val crashFile = remember { java.io.File(activity.filesDir, com.kanz.app.KanzApp.CRASH_FILE) }
+    var crashReport by remember { mutableStateOf(if (crashFile.exists()) crashFile.readText() else null) }
     var stage by remember { mutableStateOf<Stage>(Stage.Locked) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -79,6 +81,17 @@ fun AppRoot() {
             onUnlocked = { stage = if (hasLocalVault) Stage.Library else Stage.Welcome },
             onCancelled = { stage = if (hasLocalVault) Stage.Library else Stage.Welcome },
         )
+    }
+
+    if (crashReport != null) {
+        CrashScreen(
+            report = crashReport.orEmpty(),
+            onDismiss = {
+                crashFile.delete()
+                crashReport = null
+            },
+        )
+        return
     }
 
     Box(
@@ -108,7 +121,7 @@ fun AppRoot() {
                         if (done.isSuccess) {
                             stage = Stage.Link
                         } else {
-                            message = "ما تسجلتش الخزنة. عاود المحاولة."
+                            message = "تعذر إنشاء الخزنة"
                             stage = Stage.Welcome
                         }
                     }
@@ -217,7 +230,7 @@ fun AppRoot() {
                     },
                     onUpload = {
                         if (!client.hasToken()) {
-                            message = "سجل بجوجل باش ترفع"
+                            message = "سجّل الدخول للرفع"
                             stage = Stage.Welcome
                         } else if (progress == null) {
                             progress = 0 to photos.size
@@ -245,7 +258,7 @@ fun AppRoot() {
                 message = message,
                 onSignIn = {
                     if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isEmpty()) {
-                        message = "إعدادات الدخول ناقصة فهاد النسخة"
+                        message = "إعدادات الدخول غير مكتملة"
                         return@WelcomeBody
                     }
                     busy = true
@@ -259,7 +272,7 @@ fun AppRoot() {
                                 val existing = runCatching { client.getWrappedKey() }.getOrNull()
                                 stage = if (existing != null) Stage.Unlock else Stage.Passphrase
                             },
-                            onFailure = { message = "ما تسجلاتش. عاود المحاولة." },
+                            onFailure = { message = "تعذر تسجيل الدخول" },
                         )
                     }
                 },
@@ -279,10 +292,10 @@ private fun LockedBody() {
     ) {
         Icon(Icons.Filled.Lock, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(18.dp))
-        Text("الخزنة مقفولة", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
+        Text("الخزنة مقفلة", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
         Spacer(Modifier.height(8.dp))
         Text(
-            "دير البصمة باش تفتح",
+            "افتح بالبصمة",
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
             textAlign = TextAlign.Center,
@@ -304,13 +317,13 @@ private fun WelcomeBody(busy: Boolean, message: String?, onSignIn: () -> Unit) {
         }
         Spacer(Modifier.height(26.dp))
         Text(
-            "صورك مشفّرة، محفوظة،\nوماشي فالتليفون",
+            "صورك مشفرة ومحفوظة\nخارج الهاتف",
             style = MaterialTheme.typography.displaySmall,
             color = KanzColors.Text,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "كتشفر فالتليفون قبل ما تطلع. اللي كيوصل للسيرفر شيفرة، ماشي صورة.",
+            "تُشفَّر الصور على الهاتف قبل رفعها. لا يصل إلى الخادم إلا نص مشفّر.",
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
             modifier = Modifier.fillMaxWidth(0.92f),
@@ -325,11 +338,11 @@ private fun WelcomeBody(busy: Boolean, message: String?, onSignIn: () -> Unit) {
                 .fillMaxWidth()
                 .height(50.dp),
         ) {
-            Text("الدخول بحساب جوجل", style = MaterialTheme.typography.titleMedium)
+            Text("الدخول بحساب Google", style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            "الحساب كيعرّف شكون نتا. الصور كتبقى مشفرة بمفتاح عندك انت.",
+            "الحساب للتعريف فقط. المفتاح يبقى معك.",
             style = MaterialTheme.typography.bodySmall,
             color = KanzColors.TextFaint,
             textAlign = TextAlign.Center,

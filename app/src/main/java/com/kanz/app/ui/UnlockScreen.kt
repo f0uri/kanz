@@ -69,7 +69,7 @@ fun UnlockScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            if (useRecovery) "كتب 24 كلمة بالترتيب، مفروقين بمسافة." else "دخل كلمة السر اللي درتي ملي سجلت.",
+            if (useRecovery) "أدخل 24 كلمة بالترتيب." else "أدخل كلمة السر.",
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
         )
@@ -80,7 +80,7 @@ fun UnlockScreen(
                 onValueChange = { phrase = it },
                 minLines = 3,
                 textStyle = MaterialTheme.typography.bodyMedium,
-                placeholder = { Text("كلمة كلمة…", color = KanzColors.TextFaint) },
+                placeholder = { Text("الكلمات مفصولة بمسافة", color = KanzColors.TextFaint) },
                 shape = RoundedCornerShape(16.dp),
                 colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -118,12 +118,12 @@ fun UnlockScreen(
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
-            Text(if (busy) "كنحل…" else "حل", style = MaterialTheme.typography.titleMedium)
+            Text(if (busy) "جارٍ الفتح…" else "فتح", style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(10.dp))
         TextButton(onClick = { useRecovery = !useRecovery }) {
             Text(
-                if (useRecovery) "عندي كلمة السر" else "نسيت كلمة السر",
+                if (useRecovery) "استخدام كلمة السر" else "استخدام عبارة الاسترجاع",
                 color = KanzColors.TextFaint,
                 style = MaterialTheme.typography.bodySmall,
             )

@@ -67,7 +67,7 @@ fun LibraryScreen(
                 Text("المكتبة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                 GlassSurface(radius = 999.dp) {
                     Text(
-                        text = "${formatBytes(localBytes)} هنا · ${formatBytes(cloudBytes)} سحابة",
+                        text = "${formatBytes(localBytes)} محلي · ${formatBytes(cloudBytes)} سحابة",
                         style = MaterialTheme.typography.bodySmall,
                         color = KanzColors.Text,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -78,7 +78,7 @@ fun LibraryScreen(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            if (cloudCount > 0) "لقيت $cloudCount صورة فحسابك" else "ما كاين حتى صورة فالتليفون",
+                            if (cloudCount > 0) "$cloudCount صورة في حسابك" else "لا توجد صور على الهاتف",
                             style = MaterialTheme.typography.titleMedium,
                             color = KanzColors.Text,
                             textAlign = TextAlign.Center,
@@ -93,7 +93,7 @@ fun LibraryScreen(
                                 modifier = Modifier.height(46.dp),
                             ) {
                                 Text(
-                                    restoreProgress?.let { (done, total) -> "$done / $total" } ?: "رجعهم دابا",
+                                    restoreProgress?.let { (done, total) -> "$done / $total" } ?: "استعادة",
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                             }
@@ -146,12 +146,12 @@ fun LibraryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "نسخة ${update.version} واجدة",
+                        "الإصدار ${update.version} متوفر",
                         style = MaterialTheme.typography.titleMedium,
                         color = KanzColors.Text,
                     )
                     Text(
-                        "نزل",
+                        "تنزيل",
                         style = MaterialTheme.typography.titleMedium,
                         color = KanzColors.Accent,
                         modifier = Modifier.clickable { onOpenUpdate() },
@@ -171,7 +171,7 @@ fun LibraryScreen(
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("كنرفع $total صورة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                        Text("جارٍ رفع $total صورة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                         Text("$done", style = MaterialTheme.typography.titleMedium, color = KanzColors.Accent)
                     }
                     Spacer(Modifier.height(8.dp))
@@ -190,7 +190,7 @@ fun LibraryScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "كتشفر فالتليفون قبل الرفع",
+                        "يُشفَّر قبل الرفع",
                         style = MaterialTheme.typography.bodySmall,
                         color = KanzColors.TextFaint,
                     )

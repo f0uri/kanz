@@ -10,8 +10,8 @@ fun promptUnlock(activity: FragmentActivity, onUnlocked: () -> Unit, onCancelled
     val allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG or
         BiometricManager.Authenticators.DEVICE_CREDENTIAL
     val info = BiometricPrompt.PromptInfo.Builder()
-        .setTitle("الخزنة مقفولة")
-        .setSubtitle("دير البصمة باش تفتح")
+        .setTitle("الخزنة مقفلة")
+        .setSubtitle("افتح بالبصمة")
         .setAllowedAuthenticators(allowed)
         .build()
     val prompt = BiometricPrompt(

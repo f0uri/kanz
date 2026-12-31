@@ -35,11 +35,11 @@ fun SettingsScreen(
         Spacer(Modifier.height(18.dp))
         GlassSurface(modifier = Modifier.fillMaxWidth(), radius = 22.dp, strong = true) {
             Column(Modifier.padding(18.dp)) {
-                Text("النسخة", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+                Text("الإصدار", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
                 Text(version, style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                 Spacer(Modifier.height(12.dp))
-                Text("فالخزنة", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
-                Text("$cloudCount عنصر مشفر", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                Text("في الخزنة", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+                Text("$cloudCount عنصراً مشفراً", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -47,17 +47,17 @@ fun SettingsScreen(
             Text("تسجيل الخروج", color = KanzColors.Text)
         }
         TextButton(onClick = onForgetPhone) {
-            Text("حيد نسخة هاد التليفون", color = KanzColors.Warning)
+            Text("إزالة نسخة هذا الهاتف", color = KanzColors.Warning)
         }
         Text(
-            "من بعد هاد الخطوة، المفتاح كيتحيد من التليفون. الصور كتبقى فالسحابة، وكتحتاج كلمة السر ولا عبارة الاسترجاع باش ترجع.",
+            "يُحذف المفتاح من الهاتف. الصور تبقى في السحابة، وتحتاج كلمة السر أو عبارة الاسترجاع.",
             style = MaterialTheme.typography.bodySmall,
             color = KanzColors.TextFaint,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
         TextButton(onClick = onBack) {
-            Text("رجع", color = KanzColors.Accent)
+            Text("رجوع", color = KanzColors.Accent)
         }
     }
 }

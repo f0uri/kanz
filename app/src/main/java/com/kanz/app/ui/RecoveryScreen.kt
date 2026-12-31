@@ -18,10 +18,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,11 +32,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 @Composable
 fun RecoveryScreen(words: List<String>, onDone: () -> Unit) {
     var confirmed by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+
+    // The words may leave the screen by an explicit copy, never by a screenshot.
+    // The clipboard is emptied a minute after the copy and again when this screen closes.
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(60_000)
+            clipboard.setText(AnnotatedString(""))
+            copied = false
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { clipboard.setText(AnnotatedString("")) }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -42,7 +63,7 @@ fun RecoveryScreen(words: List<String>, onDone: () -> Unit) {
         Text("عبارة الاسترجاع", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
         Spacer(Modifier.height(8.dp))
         Text(
-            "24 كلمة. هادي الطريقة الوحيدة باش ترجع لصورك إلا ضاع الحساب ولا التليفون.",
+            "24 كلمة. بها تستعيد صورك إذا فُقد الحساب أو الهاتف.",
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
         )
@@ -68,7 +89,23 @@ fun RecoveryScreen(words: List<String>, onDone: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
+        TextButton(onClick = {
+            clipboard.setText(AnnotatedString(words.joinToString(" ")))
+            copied = true
+        }) {
+            Text(
+                if (copied) "تم النسخ · يُمسح بعد دقيقة" else "نسخ العبارة",
+                style = MaterialTheme.typography.bodySmall,
+                color = KanzColors.Accent,
+            )
+        }
+        Text(
+            "احفظها على ورق. لقطة الشاشة تصل إلى المعرض.",
+            style = MaterialTheme.typography.bodySmall,
+            color = KanzColors.TextFaint,
+        )
+        Spacer(Modifier.height(10.dp))
         Row(
             Modifier
                 .fillMaxWidth()
@@ -85,7 +122,7 @@ fun RecoveryScreen(words: List<String>, onDone: () -> Unit) {
                 if (confirmed) Icon(Icons.Filled.Check, contentDescription = null, tint = KanzColors.Ink, modifier = Modifier.size(14.dp))
             }
             Text(
-                "كتبتهم فورقة ولا فبلاصة آمنة",
+                "حفظتها على ورق",
                 style = MaterialTheme.typography.bodySmall,
                 color = KanzColors.TextSoft,
                 modifier = Modifier.padding(start = 10.dp),
@@ -101,7 +138,7 @@ fun RecoveryScreen(words: List<String>, onDone: () -> Unit) {
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
-            Text("كملت، كتبتهم", style = MaterialTheme.typography.titleMedium)
+            Text("متابعة", style = MaterialTheme.typography.titleMedium)
         }
     }
 }

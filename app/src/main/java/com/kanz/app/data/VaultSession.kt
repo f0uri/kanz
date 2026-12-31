@@ -45,30 +45,41 @@ class VaultSession(private val context: Context) {
         passphrase: CharArray,
         recoveryWords: List<String>,
         client: WorkerClient,
-    ): Result<Unit> = runCatching {
-        val wrapped = KeyWrappers.create(master, passphrase, recoveryWords)
-        client.putWrappedKey(KeyWrappers.encode(wrapped))
-        masterKeyFile.writeBytes(deviceKeyStore.seal(master))
-        masterKey = master
+    ): Result<Unit> = withContext(Dispatchers.Default) {
+        runCatching {
+            val wrapped = KeyWrappers.create(master, passphrase, recoveryWords)
+            client.putWrappedKey(KeyWrappers.encode(wrapped))
+            val sealed = deviceKeyStore.seal(master)
+            withContext(Dispatchers.IO) { masterKeyFile.writeBytes(sealed) }
+            masterKey = master
+        }
     }
 
     /** Rebuilds the master key from the Worker copy using the passphrase. */
-    suspend fun unlockWithPassphrase(passphrase: CharArray, client: WorkerClient): Result<Unit> = runCatching {
-        val blob = client.getWrappedKey() ?: error("no_wrapped_key")
-        val wrapped = KeyWrappers.decode(blob)
-        val master = KeyWrappers.openWithPassphrase(wrapped, passphrase) ?: error("wrong_passphrase")
-        masterKeyFile.writeBytes(deviceKeyStore.seal(master))
-        masterKey = master
-    }
+    suspend fun unlockWithPassphrase(passphrase: CharArray, client: WorkerClient): Result<Unit> =
+        withContext(Dispatchers.Default) {
+            runCatching {
+                val blob = client.getWrappedKey() ?: error("no_wrapped_key")
+                val wrapped = KeyWrappers.decode(blob)
+                val master = KeyWrappers.openWithPassphrase(wrapped, passphrase) ?: error("wrong_passphrase")
+                val sealed = deviceKeyStore.seal(master)
+                withContext(Dispatchers.IO) { masterKeyFile.writeBytes(sealed) }
+                masterKey = master
+            }
+        }
 
     /** Restores from the recovery phrase when the passphrase is gone. */
-    suspend fun unlockWithRecovery(words: List<String>, client: WorkerClient): Result<Unit> = runCatching {
-        val blob = client.getWrappedKey() ?: error("no_wrapped_key")
-        val wrapped = KeyWrappers.decode(blob)
-        val master = KeyWrappers.openWithRecovery(wrapped, words) ?: error("wrong_phrase")
-        masterKeyFile.writeBytes(deviceKeyStore.seal(master))
-        masterKey = master
-    }
+    suspend fun unlockWithRecovery(words: List<String>, client: WorkerClient): Result<Unit> =
+        withContext(Dispatchers.Default) {
+            runCatching {
+                val blob = client.getWrappedKey() ?: error("no_wrapped_key")
+                val wrapped = KeyWrappers.decode(blob)
+                val master = KeyWrappers.openWithRecovery(wrapped, words) ?: error("wrong_phrase")
+                val sealed = deviceKeyStore.seal(master)
+                withContext(Dispatchers.IO) { masterKeyFile.writeBytes(sealed) }
+                masterKey = master
+            }
+        }
 
     /** Reads the master key sealed on this device, for the next app start. */
     fun unlockFromDevice(): Boolean {

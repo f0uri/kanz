@@ -38,9 +38,9 @@ import androidx.compose.ui.unit.dp
 /** A book title plus a number or one extra word, as he chose. Entropy comes from length. */
 fun passphraseProblem(passphrase: String): String? {
     val trimmed = passphrase.trim()
-    if (trimmed.length < 14) return "خاصها تكون طويلة: عنوان كتاب + رقم ولا كلمة زايدة"
+    if (trimmed.length < 14) return "أدخل 14 حرفاً على الأقل"
     val parts = trimmed.split(" ").filter { it.isNotBlank() }
-    if (parts.size < 2) return "زيد رقم ولا كلمة زايدة مع عنوان الكتاب"
+    if (parts.size < 2) return "أضف رقماً أو كلمة إضافية"
     return null
 }
 
@@ -63,10 +63,10 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("كلمة السر ديال الخزنة", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
+        Text("كلمة سر الخزنة", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
         Spacer(Modifier.height(8.dp))
         Text(
-            "عنوان كتاب كتحفظو + رقم ولا كلمة زايدة. منها كيتولد المفتاح اللي كيشفر الصور، وما كتنعطى لحتى واحد.",
+            "عنوان كتاب تحفظه، مع رقم أو كلمة إضافية. منها يُشتق المفتاح.",
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
         )
@@ -122,7 +122,7 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
-            Text("كمل", style = MaterialTheme.typography.titleMedium)
+            Text("متابعة", style = MaterialTheme.typography.titleMedium)
         }
     }
 }

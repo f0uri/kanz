@@ -37,10 +37,10 @@ fun LinkScreen(code: String?, busy: Boolean, onRetry: () -> Unit, onContinue: ()
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text("ربط الخزن مع Telegram", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text, textAlign = TextAlign.Center)
+        Text("ربط Telegram", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text, textAlign = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
         Text(
-            "حل Telegram، صيفط هاد الرمز للبوت، ومن بعد رجع هنا.",
+            "أرسل الرمز إلى البوت في Telegram، ثم عد إلى هنا.",
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
             textAlign = TextAlign.Center,
@@ -59,10 +59,10 @@ fun LinkScreen(code: String?, busy: Boolean, onRetry: () -> Unit, onContinue: ()
         }
         Spacer(Modifier.height(18.dp))
         TextButton(onClick = onRetry, enabled = !busy) {
-            Text(if (busy) "كنتسناو…" else "تحققت، كمل", color = KanzColors.Text)
+            Text(if (busy) "جارٍ التحقق…" else "تحققت", color = KanzColors.Text)
         }
         TextButton(onClick = onContinue) {
-            Text("من بعد", color = KanzColors.TextFaint, style = MaterialTheme.typography.bodySmall)
+            Text("تخطٍّ", color = KanzColors.TextFaint, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
