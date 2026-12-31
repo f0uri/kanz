@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -80,7 +83,11 @@ private val kanzTypography = Typography(
  * photograph because the scrim is part of the theme, not of the screen.
  */
 @Composable
-fun KanzGround(modifier: Modifier = Modifier, backdrop: Int = R.drawable.bg_art) {
+fun KanzGround(
+    modifier: Modifier = Modifier,
+    backdrop: Int = R.drawable.bg_art,
+    haze: HazeState? = null,
+) {
     Box(modifier.fillMaxSize()) {
         Image(
             painter = painterResource(backdrop),
@@ -92,7 +99,8 @@ fun KanzGround(modifier: Modifier = Modifier, backdrop: Int = R.drawable.bg_art)
                     scaleX = 1.2f
                     scaleY = 1.2f
                 }
-                .blur(34.dp),
+                .blur(34.dp)
+                .then(if (haze != null) Modifier.hazeSource(haze) else Modifier),
         )
         // brightness(.72) from the design, as a flat wash.
         Box(Modifier.fillMaxSize().background(Color(0x47000000)))
@@ -136,6 +144,8 @@ fun rtlParagraph(text: String) = androidx.compose.ui.text.AnnotatedString(
     ),
 )
 
+val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+
 @Composable
 fun KanzTheme(backdrop: Int = R.drawable.bg_art, content: @Composable () -> Unit) {
     // The vault is always dark: the photograph and the glass only read on a dark ground.
@@ -149,9 +159,10 @@ fun KanzTheme(backdrop: Int = R.drawable.bg_art, content: @Composable () -> Unit
         ),
         typography = kanzTypography,
     ) {
+        val haze = androidx.compose.runtime.remember { HazeState() }
         Box(Modifier.fillMaxSize().background(KanzColors.Ink)) {
-            KanzGround(backdrop = backdrop)
-            content()
+            KanzGround(backdrop = backdrop, haze = haze)
+            CompositionLocalProvider(LocalHazeState provides haze) { content() }
         }
     }
 }

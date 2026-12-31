@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,9 +69,21 @@ fun GlassSurface(
     } else {
         Brush.linearGradient(listOf(Color(0x33FFFFFF), Color(0x14FFFFFF), Color(0x1CFFFFFF)))
     }
+    val haze = LocalHazeState.current
     Box(
         modifier = modifier
             .clip(shape)
+            .then(
+                if (haze != null) {
+                    Modifier.hazeEffect(state = haze) {
+                        blurRadius = if (strong) 30.dp else 22.dp
+                        noiseFactor = 0f
+                        backgroundColor = Color.Transparent
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .background(wash)
             .border(1.dp, Color(0x4DFFFFFF), shape)
             .drawBehind {
