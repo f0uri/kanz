@@ -2,6 +2,7 @@ package com.kanz.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +49,7 @@ fun GlassSurface(
 fun FloatingNav(
     active: Int,
     modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit = {},
     tabs: List<Pair<String, @Composable () -> Unit>>,
 ) {
     GlassSurface(
@@ -67,6 +69,7 @@ fun FloatingNav(
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                     modifier = Modifier
                         .clip(RoundedCornerShape(18.dp))
+                        .clickable { onSelect(index) }
                         .background(
                             if (index == active) KanzColors.GlassTop.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent
                         )

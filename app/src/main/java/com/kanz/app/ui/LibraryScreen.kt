@@ -199,6 +199,12 @@ fun LibraryScreen(
         }
         FloatingNav(
             active = 0,
+            onSelect = { index ->
+                when (index) {
+                    1 -> onUpload()
+                    2 -> onOpenSettings()
+                }
+            },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
             tabs = listOf(
                 "المكتبة" to { Icon(Icons.Filled.GridView, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(19.dp)) },

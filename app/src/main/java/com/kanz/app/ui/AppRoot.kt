@@ -55,6 +55,7 @@ private sealed interface Stage {
     data object Unlock : Stage
     data object Link : Stage
     data object Library : Stage
+    data object Settings : Stage
 }
 
 @Composable
@@ -149,6 +150,19 @@ fun AppRoot() {
                     },
                 )
             }
+            Stage.Settings -> SettingsScreen(
+                version = BuildConfig.VERSION_NAME,
+                cloudCount = session.index.entries.size,
+                onSignOut = {
+                    client.setToken("")
+                    stage = Stage.Welcome
+                },
+                onForgetPhone = {
+                    session.forgetDeviceCopy()
+                    stage = Stage.Welcome
+                },
+                onBack = { stage = Stage.Library },
+            )
             Stage.Link -> {
                 var code by remember { mutableStateOf<String?>(null) }
                 var checking by remember { mutableStateOf(false) }
@@ -223,7 +237,7 @@ fun AppRoot() {
                             }
                         }
                     },
-                    onOpenSettings = {},
+                    onOpenSettings = { stage = Stage.Settings },
                 )
             }
             Stage.Welcome -> WelcomeBody(
