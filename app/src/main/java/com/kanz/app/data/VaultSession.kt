@@ -17,6 +17,7 @@ import java.io.File
 class VaultSession(private val context: Context) {
     private val deviceKeyStore = DeviceKeyStore()
     private val masterKeyFile = File(context.filesDir, "master.bin")
+    private val indexFile = File(context.filesDir, "index.bin")
 
     @Volatile
     var masterKey: ByteArray? = null
@@ -78,16 +79,32 @@ class VaultSession(private val context: Context) {
         }.getOrDefault(false)
     }
 
+    /** Reads the index sealed on this phone, so the library knows what is in the vault offline. */
+    fun loadIndexFromDisk(): Boolean = runCatching {
+        val master = masterKey ?: return false
+        if (!indexFile.exists()) return false
+        index = IndexCodec.decode(deviceKeyStore.open(indexFile.readBytes()), master)
+        uploadedBytes = index.entries.sumOf { it.sizeBytes }
+        true
+    }.getOrDefault(false)
+
+    private fun saveIndexLocally() {
+        val master = masterKey ?: return
+        runCatching { indexFile.writeBytes(deviceKeyStore.seal(IndexCodec.encode(index, master))) }
+    }
+
     suspend fun loadIndex(client: WorkerClient): Result<Unit> = runCatching {
         val master = masterKey ?: error("locked")
         val blob = client.getIndex()
         index = if (blob == null) VaultIndex() else IndexCodec.decode(blob, master)
         uploadedBytes = index.entries.sumOf { it.sizeBytes }
+        saveIndexLocally()
     }
 
     suspend fun saveIndex(client: WorkerClient): Result<Unit> = runCatching {
         val master = masterKey ?: error("locked")
         client.putIndex(IndexCodec.encode(index, master))
+        saveIndexLocally()
     }
 
     /** Encrypts and uploads every item, then publishes the index once at the end. */

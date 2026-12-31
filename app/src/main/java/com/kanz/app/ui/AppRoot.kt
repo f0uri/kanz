@@ -52,6 +52,7 @@ private sealed interface Stage {
     data object Welcome : Stage
     data object Passphrase : Stage
     data class Recovery(val passphrase: CharArray, val words: List<String>, val masterKey: ByteArray) : Stage
+    data object Unlock : Stage
     data object Link : Stage
     data object Library : Stage
 }
@@ -71,6 +72,7 @@ fun AppRoot() {
         // A vault already set up on this phone opens straight to the library, offline;
         // Google sign-in is only needed for anything that talks to the Worker.
         val hasLocalVault = session.unlockFromDevice()
+        if (hasLocalVault) session.loadIndexFromDisk()
         promptUnlock(
             activity = activity,
             onUnlocked = { stage = if (hasLocalVault) Stage.Library else Stage.Welcome },
@@ -111,6 +113,42 @@ fun AppRoot() {
                     }
                 },
             )
+            Stage.Unlock -> {
+                var unlocking by remember { mutableStateOf(false) }
+                var error by remember { mutableStateOf<String?>(null) }
+                UnlockScreen(
+                    busy = unlocking,
+                    error = error,
+                    onPassphrase = { passphrase ->
+                        unlocking = true
+                        error = null
+                        scope.launch {
+                            val done = session.unlockWithPassphrase(passphrase, client)
+                            unlocking = false
+                            if (done.isSuccess) {
+                                session.loadIndex(client)
+                                stage = Stage.Library
+                            } else {
+                                error = "كلمة السر ماشي هي. عاود."
+                            }
+                        }
+                    },
+                    onRecoveryPhrase = { words ->
+                        unlocking = true
+                        error = null
+                        scope.launch {
+                            val done = session.unlockWithRecovery(words, client)
+                            unlocking = false
+                            if (done.isSuccess) {
+                                session.loadIndex(client)
+                                stage = Stage.Library
+                            } else {
+                                error = "العبارة ماشي هي. عاود قراها بالترتيب."
+                            }
+                        }
+                    },
+                )
+            }
             Stage.Link -> {
                 var code by remember { mutableStateOf<String?>(null) }
                 var checking by remember { mutableStateOf(false) }
@@ -204,7 +242,8 @@ fun AppRoot() {
                         result.fold(
                             onSuccess = { token ->
                                 client.setToken(token)
-                                stage = Stage.Passphrase
+                                val existing = runCatching { client.getWrappedKey() }.getOrNull()
+                                stage = if (existing != null) Stage.Unlock else Stage.Passphrase
                             },
                             onFailure = { message = "ما تسجلاتش. عاود المحاولة." },
                         )
