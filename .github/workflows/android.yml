@@ -49,7 +49,7 @@ jobs:
           PROPS
 
       - name: Unit tests
-        run: gradle :app:testReleaseUnitTest --no-daemon
+        run: gradle :app:testDebugUnitTest --no-daemon
 
       - name: Assemble release
         run: gradle :app:assembleRelease --no-daemon
