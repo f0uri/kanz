@@ -82,6 +82,40 @@ class ScreenShots {
     }
 
     @Test
+    fun upload() = shoot("09-upload") {
+        LibraryScreen(
+            photos = emptyList(),
+            localBytes = 2_400_000_000,
+            cloudBytes = 18L * 1024 * 1024 * 1024,
+            cloudCount = 3482,
+            uploadProgress = 18 to 24,
+            restoreProgress = null,
+            update = null,
+            onUpload = {},
+            onRestore = {},
+            onOpenUpdate = {},
+            onOpenSettings = {},
+        )
+    }
+
+    @Test
+    fun restore() = shoot("10-restore") {
+        LibraryScreen(
+            photos = emptyList(),
+            localBytes = 2_400_000_000,
+            cloudBytes = 18L * 1024 * 1024 * 1024,
+            cloudCount = 3482,
+            uploadProgress = null,
+            restoreProgress = 900 to 3482,
+            update = null,
+            onUpload = {},
+            onRestore = {},
+            onOpenUpdate = {},
+            onOpenSettings = {},
+        )
+    }
+
+    @Test
     fun settings() = shoot("07-settings") {
         SettingsScreen(version = "1.0.6", cloudCount = 3482, onSignOut = {}, onForgetPhone = {}, onBack = {})
     }

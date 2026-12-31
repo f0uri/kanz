@@ -108,7 +108,7 @@ fun LibraryScreen(
                                 modifier = Modifier.height(46.dp),
                             ) {
                                 Text(
-                                    restoreProgress?.let { (done, total) -> "$done / $total" } ?: stringResource(R.string.restore_action),
+                                    restoreProgress?.let { (done, total) -> ltrRun("$done / $total") } ?: stringResource(R.string.restore_action),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                             }
