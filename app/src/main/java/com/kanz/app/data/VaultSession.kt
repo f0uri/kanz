@@ -114,6 +114,23 @@ class VaultSession(private val context: Context) {
         done
     }
 
+    /** Downloads and decrypts everything the index knows about. */
+    suspend fun restoreAll(
+        client: WorkerClient,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Result<Int> = runCatching {
+        val master = masterKey ?: error("locked")
+        val restorer = Restorer(context)
+        var done = 0
+        withContext(Dispatchers.IO) {
+            for (entry in index.entries) {
+                if (restorer.restore(entry, master, client).getOrDefault(false)) done++
+                onProgress(done, index.entries.size)
+            }
+        }
+        done
+    }
+
     fun forgetDeviceCopy() {
         masterKeyFile.delete()
         deviceKeyStore.clear()

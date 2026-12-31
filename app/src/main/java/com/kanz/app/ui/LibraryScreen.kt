@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +45,11 @@ fun LibraryScreen(
     photos: List<PhotoItem>,
     localBytes: Long,
     cloudBytes: Long,
+    cloudCount: Int,
+    uploadProgress: Pair<Int, Int>?,
+    restoreProgress: Pair<Int, Int>?,
     onUpload: () -> Unit,
+    onRestore: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -67,12 +73,29 @@ fun LibraryScreen(
             }
             if (photos.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        "ما كاين حتى صورة فالتليفون",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = KanzColors.TextFaint,
-                        textAlign = TextAlign.Center,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            if (cloudCount > 0) "لقيت $cloudCount صورة فحسابك" else "ما كاين حتى صورة فالتليفون",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = KanzColors.Text,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (cloudCount > 0) {
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = onRestore,
+                                enabled = restoreProgress == null,
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = KanzColors.Ink),
+                                modifier = Modifier.height(46.dp),
+                            ) {
+                                Text(
+                                    restoreProgress?.let { (done, total) -> "$done / $total" } ?: "رجعهم دابا",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
+                        }
+                    }
                 }
             } else {
                 LazyVerticalGrid(
@@ -100,6 +123,44 @@ fun LibraryScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+        if (uploadProgress != null) {
+            val (done, total) = uploadProgress
+            GlassSurface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
+                    .fillMaxWidth(),
+                radius = 22.dp,
+                strong = true,
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("كنرفع $total صورة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                        Text("$done", style = MaterialTheme.typography.titleMedium, color = KanzColors.Accent)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .background(KanzColors.GlassTop.copy(alpha = 0.25f), RoundedCornerShape(3.dp))
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(if (total == 0) 0f else done.toFloat() / total)
+                                .height(5.dp)
+                                .background(KanzColors.Accent, RoundedCornerShape(3.dp))
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "كتشفر فالتليفون قبل الرفع",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = KanzColors.TextFaint,
+                    )
                 }
             }
         }

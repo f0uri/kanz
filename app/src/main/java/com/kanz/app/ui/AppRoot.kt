@@ -32,7 +32,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
+import android.os.Build
+import com.kanz.app.data.Deleter
 import com.kanz.app.BuildConfig
 import com.kanz.app.crypto.RecoveryPhrase
 import com.kanz.app.crypto.VaultCrypto
@@ -46,6 +51,7 @@ private sealed interface Stage {
     data object Welcome : Stage
     data object Passphrase : Stage
     data class Recovery(val passphrase: CharArray, val words: List<String>, val masterKey: ByteArray) : Stage
+    data object Link : Stage
     data object Library : Stage
 }
 
@@ -57,6 +63,7 @@ fun AppRoot() {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val session = remember { VaultSession(activity.applicationContext) }
+    val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
     val client = remember { WorkerClient(BuildConfig.WORKER_BASE_URL) }
 
     LaunchedEffect(Unit) {
@@ -92,7 +99,7 @@ fun AppRoot() {
                         val done = session.createVault(recovery.masterKey, recovery.passphrase, recovery.words, client)
                         busy = false
                         if (done.isSuccess) {
-                            stage = Stage.Library
+                            stage = Stage.Link
                         } else {
                             message = "ما تسجلتش الخزنة. عاود المحاولة."
                             stage = Stage.Welcome
@@ -100,20 +107,64 @@ fun AppRoot() {
                     }
                 },
             )
+            Stage.Link -> {
+                var code by remember { mutableStateOf<String?>(null) }
+                var checking by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    if (client.hasToken()) {
+                        code = runCatching { client.startLink().code }.getOrNull()
+                    }
+                }
+                LinkScreen(
+                    code = code,
+                    busy = checking,
+                    onRetry = {
+                        checking = true
+                        scope.launch {
+                            val linked = runCatching { client.linkStatus() }.getOrDefault(false)
+                            checking = false
+                            if (linked) stage = Stage.Library
+                        }
+                    },
+                    onContinue = { stage = Stage.Library },
+                )
+            }
             Stage.Library -> {
                 val photos = remember { MediaStoreSource(activity).load() }
                 var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                var restoring by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                 LibraryScreen(
                     photos = photos,
                     localBytes = photos.sumOf { it.sizeBytes },
                     cloudBytes = session.uploadedBytes,
+                    cloudCount = session.index.entries.size,
+                    uploadProgress = progress,
+                    restoreProgress = restoring,
+                    onRestore = {
+                        if (restoring == null) {
+                            restoring = 0 to session.index.entries.size
+                            scope.launch {
+                                session.restoreAll(client) { done, total -> restoring = done to total }
+                                restoring = null
+                            }
+                        }
+                    },
                     onUpload = {
                         if (progress == null) {
                             progress = 0 to photos.size
                             scope.launch {
                                 session.loadIndex(client)
-                                session.uploadAll(photos, client) { done, total -> progress = done to total }
+                                val uploaded = session.uploadAll(photos, client) { done, total -> progress = done to total }
                                 progress = null
+                                if (uploaded.isSuccess) {
+                                    val uris = photos.map { it.uri }
+                                    val sender = Deleter.deleteRequest(activity, uris)
+                                    if (sender != null) {
+                                        deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                                    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                                        Deleter.deleteDirectly(activity, uris)
+                                    }
+                                }
                             }
                         }
                     },
