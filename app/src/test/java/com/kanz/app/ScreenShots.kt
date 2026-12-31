@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = [34], qualifiers = "ar-rSA-w411dp-h891dp-xhdpi")
 class ScreenShots {
 
     @get:Rule
@@ -36,9 +36,7 @@ class ScreenShots {
 
     private fun shoot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.setContent {
-            KanzTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { content() }
-            }
+            KanzTheme { content() }
         }
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
@@ -75,6 +73,12 @@ class ScreenShots {
             onOpenUpdate = {},
             onOpenSettings = {},
         )
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
+    fun settingsEnglish() = shoot("08-settings-en") {
+        SettingsScreen(version = "1.0.7", cloudCount = 3482, onSignOut = {}, onForgetPhone = {}, onBack = {})
     }
 
     @Test

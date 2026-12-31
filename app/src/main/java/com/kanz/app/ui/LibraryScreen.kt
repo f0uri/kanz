@@ -28,6 +28,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.kanz.app.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,13 +66,13 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("المكتبة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                Text(stringResource(R.string.library_title), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                 GlassSurface(radius = 999.dp) {
                     RtlLine(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
-                        Text("محلي", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+                        Text(stringResource(R.string.storage_local), style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
                         Text(ltrRun(formatBytes(localBytes)), style = MaterialTheme.typography.bodySmall, color = KanzColors.Text)
                         Text("·", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
-                        Text("سحابة", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+                        Text(stringResource(R.string.storage_cloud), style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
                         Text(ltrRun(formatBytes(cloudBytes)), style = MaterialTheme.typography.bodySmall, color = KanzColors.Text)
                     }
                 }
@@ -81,11 +83,11 @@ fun LibraryScreen(
                         if (cloudCount > 0) {
                             RtlLine {
                                 Text(ltrRun("$cloudCount"), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
-                                Text("صورة في حسابك", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                                Text(stringResource(R.string.library_counter_label), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                             }
                         } else {
                             Text(
-                                "لا توجد صور على الهاتف",
+                                stringResource(R.string.library_empty),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = KanzColors.Text,
                                 textAlign = TextAlign.Center,
@@ -106,7 +108,7 @@ fun LibraryScreen(
                                 modifier = Modifier.height(46.dp),
                             ) {
                                 Text(
-                                    restoreProgress?.let { (done, total) -> "$done / $total" } ?: "استعادة",
+                                    restoreProgress?.let { (done, total) -> "$done / $total" } ?: stringResource(R.string.restore_action),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                             }
@@ -159,12 +161,12 @@ fun LibraryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "الإصدار ${update.version} متوفر",
+                        stringResource(R.string.update_available, update.version),
                         style = MaterialTheme.typography.titleMedium,
                         color = KanzColors.Text,
                     )
                     Text(
-                        "تنزيل",
+                        stringResource(R.string.update_download),
                         style = MaterialTheme.typography.titleMedium,
                         color = KanzColors.Accent,
                         modifier = Modifier.clickable { onOpenUpdate() },
@@ -184,7 +186,7 @@ fun LibraryScreen(
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("جارٍ رفع " + ltrRun("$total") + " صورة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                        Text(stringResource(R.string.upload_in_progress, ltrRun("$total")), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                         Text(ltrRun("$done%"), style = MaterialTheme.typography.titleMedium, color = KanzColors.Accent)
                     }
                     Spacer(Modifier.height(8.dp))
@@ -203,7 +205,7 @@ fun LibraryScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "يُشفَّر قبل الرفع",
+                        stringResource(R.string.upload_encrypting),
                         style = MaterialTheme.typography.bodySmall,
                         color = KanzColors.TextFaint,
                     )
@@ -220,9 +222,9 @@ fun LibraryScreen(
             },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
             tabs = listOf(
-                "المكتبة" to { Icon(Icons.Filled.GridView, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(19.dp)) },
-                "الرفع" to { Icon(Icons.Filled.CloudUpload, contentDescription = null, tint = KanzColors.TextSoft, modifier = Modifier.size(19.dp)) },
-                "الإعدادات" to { Icon(Icons.Filled.Settings, contentDescription = null, tint = KanzColors.TextSoft, modifier = Modifier.size(19.dp)) },
+                stringResource(R.string.library_title) to { Icon(Icons.Filled.GridView, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(19.dp)) },
+                stringResource(R.string.tab_upload) to { Icon(Icons.Filled.CloudUpload, contentDescription = null, tint = KanzColors.TextSoft, modifier = Modifier.size(19.dp)) },
+                stringResource(R.string.settings_title) to { Icon(Icons.Filled.Settings, contentDescription = null, tint = KanzColors.TextSoft, modifier = Modifier.size(19.dp)) },
             ),
         )
     }
@@ -231,6 +233,6 @@ fun LibraryScreen(
 fun formatBytes(bytes: Long): String {
     if (bytes <= 0) return "0 MB"
     val mb = bytes / (1024.0 * 1024.0)
-    if (mb < 1024) return String.format("%.1f MB", mb)
-    return String.format("%.1f GB", mb / 1024.0)
+    if (mb < 1024) return String.format(java.util.Locale.US, "%.1f MB", mb)
+    return String.format(java.util.Locale.US, "%.1f GB", mb / 1024.0)
 }

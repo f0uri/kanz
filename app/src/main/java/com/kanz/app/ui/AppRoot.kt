@@ -19,6 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.kanz.app.R
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +64,7 @@ private sealed interface Stage {
 @Composable
 fun AppRoot() {
     val activity = LocalContext.current as FragmentActivity
+    val context = activity as android.content.Context
     val scope = rememberCoroutineScope()
     val session = remember { VaultSession(activity.applicationContext) }
     val client = remember { WorkerClient(BuildConfig.WORKER_BASE_URL) }
@@ -83,7 +86,7 @@ fun AppRoot() {
         )
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    run {
         if (crashReport != null) {
             CrashScreen(
                 report = crashReport.orEmpty(),
@@ -92,7 +95,7 @@ fun AppRoot() {
                     crashReport = null
                 },
             )
-            return@CompositionLocalProvider
+            return@run
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -104,7 +107,7 @@ fun AppRoot() {
                     message = message,
                     onSignIn = {
                         if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isEmpty()) {
-                            message = "إعدادات الدخول غير مكتملة"
+                            message = context.getString(R.string.login_settings_incomplete)
                             return@WelcomeScreen
                         }
                         busy = true
@@ -118,7 +121,7 @@ fun AppRoot() {
                                     val existing = runCatching { client.getWrappedKey() }.getOrNull()
                                     stage = if (existing != null) Stage.Unlock else Stage.Passphrase
                                 },
-                                onFailure = { message = "تعذر تسجيل الدخول" },
+                                onFailure = { message = context.getString(R.string.login_failed) },
                             )
                         }
                     },
@@ -142,7 +145,7 @@ fun AppRoot() {
                                 stage = Stage.Link
                             } else {
                                 val reason = done.exceptionOrNull()?.message?.take(120)
-                                message = if (reason.isNullOrBlank()) "تعذر إنشاء الخزنة" else reason
+                                message = if (reason.isNullOrBlank()) context.getString(R.string.vault_create_failed) else reason
                                 stage = Stage.Welcome
                             }
                         }
@@ -165,7 +168,7 @@ fun AppRoot() {
                                     session.loadIndex(client)
                                     stage = Stage.Library
                                 } else {
-                                    error = "كلمة السر غير صحيحة"
+                                    error = context.getString(R.string.wrong_passphrase)
                                 }
                             }
                         },
@@ -179,7 +182,7 @@ fun AppRoot() {
                                     session.loadIndex(client)
                                     stage = Stage.Library
                                 } else {
-                                    error = "العبارة غير صحيحة"
+                                    error = context.getString(R.string.wrong_phrase)
                                 }
                             }
                         },
@@ -227,7 +230,7 @@ fun AppRoot() {
                         update = update,
                         onUpload = {
                             if (!client.hasToken()) {
-                                message = "سجّل الدخول للرفع"
+                                message = context.getString(R.string.sign_in_to_upload)
                                 stage = Stage.Welcome
                             } else if (progress == null) {
                                 progress = 0 to photos.size
@@ -296,10 +299,10 @@ private fun LockedBody() {
     ) {
         Icon(Icons.Filled.Lock, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(18.dp))
-        Text("الخزنة مقفلة", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
+        Text(stringResource(R.string.vault_locked), style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
         Spacer(Modifier.height(8.dp))
         Text(
-            "افتح بالبصمة",
+            stringResource(R.string.unlock_with_biometric),
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
             textAlign = TextAlign.Center,

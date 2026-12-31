@@ -18,6 +18,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.kanz.app.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,13 +41,13 @@ fun WelcomeScreen(busy: Boolean, message: String?, onSignIn: () -> Unit) {
         }
         Spacer(Modifier.height(26.dp))
         Text(
-            "صورك مشفرة ومحفوظة\nخارج الهاتف",
+            stringResource(R.string.welcome_title),
             style = MaterialTheme.typography.displaySmall,
             color = KanzColors.Text,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "تُشفَّر الصور على الهاتف قبل رفعها. لا يصل إلى الخادم إلا نص مشفّر.",
+            stringResource(R.string.welcome_body),
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
             modifier = Modifier.fillMaxWidth(0.92f),
@@ -75,12 +77,12 @@ fun WelcomeScreen(busy: Boolean, message: String?, onSignIn: () -> Unit) {
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.size(8.dp))
-                Text("الدخول بحساب Google", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.welcome_google), style = MaterialTheme.typography.titleMedium)
             }
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            "الحساب للتعريف فقط. المفتاح يبقى معك.",
+            stringResource(R.string.welcome_footnote),
             style = MaterialTheme.typography.bodySmall,
             color = KanzColors.TextFaint,
             textAlign = TextAlign.Center,

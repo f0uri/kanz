@@ -14,6 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.kanz.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -31,10 +33,10 @@ fun CrashScreen(report: String, onDismiss: () -> Unit) {
             .fillMaxSize()
             .padding(20.dp),
     ) {
-        Text("توقف التطبيق", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
+        Text(stringResource(R.string.crash_title), style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
         Spacer(Modifier.height(8.dp))
         Text(
-            "انسخ التقرير وأرسله.",
+            stringResource(R.string.crash_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
         )
@@ -62,10 +64,10 @@ fun CrashScreen(report: String, onDismiss: () -> Unit) {
                 ),
             modifier = Modifier.fillMaxWidth().height(46.dp),
         ) {
-            Text("نسخ التقرير", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.crash_copy), style = MaterialTheme.typography.titleMedium)
         }
         TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-            Text("مسح", color = KanzColors.TextFaint, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.crash_dismiss), color = KanzColors.TextFaint, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

@@ -23,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.kanz.app.R
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,10 +66,10 @@ fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
             .fillMaxSize()
             .padding(start = 20.dp, end = 20.dp, top = 78.dp, bottom = 30.dp),
     ) {
-        Text("عبارة الاسترجاع", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
+        Text(stringResource(R.string.recovery_title), style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
         Spacer(Modifier.height(8.dp))
         Text(
-            "24 كلمة. بها تستعيد صورك إذا فُقد الحساب أو الهاتف.",
+            stringResource(R.string.recovery_body),
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
         )
@@ -111,13 +113,13 @@ fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
             copied = true
         }) {
             Text(
-                if (copied) "تم النسخ · يُمسح بعد دقيقة" else "نسخ العبارة",
+                if (copied) stringResource(R.string.recovery_copied) else stringResource(R.string.recovery_copy),
                 style = MaterialTheme.typography.bodySmall,
                 color = KanzColors.Accent,
             )
         }
         Text(
-            "احفظها على ورق. لقطة الشاشة تصل إلى المعرض.",
+            stringResource(R.string.recovery_warning),
             style = MaterialTheme.typography.bodySmall,
             color = KanzColors.TextFaint,
         )
@@ -138,7 +140,7 @@ fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
                 if (confirmed) Icon(Icons.Filled.Check, contentDescription = null, tint = KanzColors.Ink, modifier = Modifier.size(14.dp))
             }
             Text(
-                "حفظتها على ورق",
+                stringResource(R.string.recovery_saved_on_paper),
                 style = MaterialTheme.typography.bodySmall,
                 color = KanzColors.TextSoft,
                 modifier = Modifier.padding(start = 10.dp),
@@ -164,7 +166,7 @@ fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
-            Text("متابعة", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.action_continue), style = MaterialTheme.typography.titleMedium)
         }
     }
 }

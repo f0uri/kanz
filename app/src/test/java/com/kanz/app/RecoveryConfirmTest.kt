@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = [34], qualifiers = "ar-rSA-w411dp-h891dp-xhdpi")
 class RecoveryConfirmTest {
 
     @get:Rule
@@ -36,7 +36,7 @@ class RecoveryConfirmTest {
         var done = 0
         compose.setContent {
             KanzTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                run {
                     RecoveryScreen(
                         words = RecoveryPhrase.encode(ByteArray(32) { it.toByte() }, wordlist()),
                         busy = false,

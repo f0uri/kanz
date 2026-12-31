@@ -16,6 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.kanz.app.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -37,10 +39,10 @@ fun LinkScreen(code: String?, busy: Boolean, onRetry: () -> Unit, onContinue: ()
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text("ربط Telegram", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.link_title), style = MaterialTheme.typography.displaySmall, color = KanzColors.Text, textAlign = TextAlign.Center)
         Spacer(Modifier.height(10.dp))
         Text(
-            "أرسل الرمز إلى البوت في Telegram، ثم عد إلى هنا.",
+            stringResource(R.string.link_body),
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
             textAlign = TextAlign.Center,
@@ -64,10 +66,10 @@ fun LinkScreen(code: String?, busy: Boolean, onRetry: () -> Unit, onContinue: ()
         }
         Spacer(Modifier.height(18.dp))
         TextButton(onClick = onRetry, enabled = !busy) {
-            Text(if (busy) "جارٍ التحقق…" else "تحققت", color = KanzColors.Text)
+            Text(if (busy) stringResource(R.string.link_checking) else stringResource(R.string.link_checked), color = KanzColors.Text)
         }
         TextButton(onClick = onContinue) {
-            Text("تخطٍّ", color = KanzColors.TextFaint, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.link_skip), color = KanzColors.TextFaint, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

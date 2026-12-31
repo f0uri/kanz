@@ -23,6 +23,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.kanz.app.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,11 +38,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /** A book title plus a number or one extra word, as he chose. Entropy comes from length. */
-fun passphraseProblem(passphrase: String): String? {
+fun passphraseProblem(passphrase: String, context: android.content.Context): String? {
     val trimmed = passphrase.trim()
-    if (trimmed.length < 14) return "أدخل 14 حرفاً على الأقل"
+    if (trimmed.length < 14) return context.getString(com.kanz.app.R.string.passphrase_too_short)
     val parts = trimmed.split(" ").filter { it.isNotBlank() }
-    if (parts.size < 2) return "أضف رقماً أو كلمة إضافية"
+    if (parts.size < 2) return context.getString(com.kanz.app.R.string.passphrase_needs_extra)
     return null
 }
 
@@ -48,7 +50,7 @@ fun passphraseProblem(passphrase: String): String? {
 fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
     var value by remember { mutableStateOf("") }
     var touched by remember { mutableStateOf(false) }
-    val problem = passphraseProblem(value)
+    val problem = passphraseProblem(value, androidx.compose.ui.platform.LocalContext.current)
     val strength = (value.trim().length / 34f).coerceIn(0f, 1f)
 
     Column(
@@ -64,10 +66,10 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("كلمة سر الخزنة", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
+        Text(stringResource(R.string.passphrase_title), style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
         Spacer(Modifier.height(8.dp))
         Text(
-            "عنوان كتاب تحفظه، مع رقم أو كلمة إضافية. منها يُشتق المفتاح.",
+            stringResource(R.string.passphrase_body),
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
         )
@@ -75,7 +77,7 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
         GlassField(
             value = value,
             onValueChange = { value = it; touched = true },
-            hint = "مثال: الخيميائي 3",
+            hint = stringResource(R.string.passphrase_hint),
             masked = true,
             keyboardType = KeyboardType.Password,
             modifier = Modifier.fillMaxWidth(),
@@ -83,7 +85,7 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
         if (value.isNotEmpty()) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("القوة", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+            Text(stringResource(R.string.passphrase_strength), style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
             Text("Argon2id · 64 MiB", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
         }
         Spacer(Modifier.height(6.dp))
@@ -120,7 +122,7 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
-            Text("متابعة", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.action_continue), style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.weight(1.1f))
     }

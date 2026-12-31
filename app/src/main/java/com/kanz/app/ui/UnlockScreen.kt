@@ -22,6 +22,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.kanz.app.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,13 +66,13 @@ fun UnlockScreen(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            if (useRecovery) "عبارة الاسترجاع" else "فتح الخزنة",
+            if (useRecovery) stringResource(R.string.recovery_title) else stringResource(R.string.unlock_title_vault),
             style = MaterialTheme.typography.displaySmall,
             color = KanzColors.Text,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            if (useRecovery) "أدخل 24 كلمة بالترتيب." else "أدخل كلمة السر.",
+            if (useRecovery) stringResource(R.string.unlock_body_phrase) else stringResource(R.string.unlock_body_passphrase),
             style = MaterialTheme.typography.bodyMedium,
             color = KanzColors.TextSoft,
         )
@@ -81,7 +83,7 @@ fun UnlockScreen(
                 onValueChange = { phrase = it },
                 minLines = 3,
                 textStyle = MaterialTheme.typography.bodyMedium,
-                placeholder = { Text("الكلمات مفصولة بمسافة", color = KanzColors.TextFaint) },
+                placeholder = { Text(stringResource(R.string.unlock_placeholder_words), color = KanzColors.TextFaint) },
                 shape = RoundedCornerShape(16.dp),
                 colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -90,7 +92,7 @@ fun UnlockScreen(
             GlassField(
                 value = passphrase,
                 onValueChange = { passphrase = it },
-                hint = "كلمة السر",
+                hint = stringResource(R.string.unlock_hint_passphrase),
                 masked = true,
                 keyboardType = KeyboardType.Password,
                 modifier = Modifier.fillMaxWidth(),
@@ -121,12 +123,12 @@ fun UnlockScreen(
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
-            Text(if (busy) "جارٍ الفتح…" else "فتح", style = MaterialTheme.typography.titleMedium)
+            Text(if (busy) stringResource(R.string.unlock_busy) else stringResource(R.string.unlock_action), style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(10.dp))
         TextButton(onClick = { useRecovery = !useRecovery }) {
             Text(
-                if (useRecovery) "استخدام كلمة السر" else "استخدام عبارة الاسترجاع",
+                if (useRecovery) stringResource(R.string.unlock_switch_to_passphrase) else stringResource(R.string.unlock_switch_to_recovery),
                 color = KanzColors.TextFaint,
                 style = MaterialTheme.typography.bodySmall,
             )
