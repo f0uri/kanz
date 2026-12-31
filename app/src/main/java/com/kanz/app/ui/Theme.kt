@@ -160,9 +160,13 @@ fun KanzTheme(backdrop: Int = R.drawable.bg_art, content: @Composable () -> Unit
         typography = kanzTypography,
     ) {
         val haze = androidx.compose.runtime.remember { HazeState() }
+        val tactile = rememberTactileIndication()
         Box(Modifier.fillMaxSize().background(KanzColors.Ink)) {
             KanzGround(backdrop = backdrop, haze = haze)
-            CompositionLocalProvider(LocalHazeState provides haze) { content() }
+            CompositionLocalProvider(
+                LocalHazeState provides haze,
+                androidx.compose.foundation.LocalIndication provides tactile,
+            ) { content() }
         }
     }
 }
