@@ -28,18 +28,22 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Spacer(Modifier.weight(0.85f))
         Text("الإعدادات", style = MaterialTheme.typography.displaySmall, color = KanzColors.Text)
         Spacer(Modifier.height(18.dp))
         GlassSurface(modifier = Modifier.fillMaxWidth(), radius = 22.dp, strong = true) {
             Column(Modifier.padding(18.dp)) {
                 Text("الإصدار", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
-                Text(version, style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                Text(ltrRun(version), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                 Spacer(Modifier.height(12.dp))
                 Text("في الخزنة", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
-                Text("$cloudCount عنصراً مشفراً", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                RtlLine {
+                    Text(ltrRun("$cloudCount"), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                    Text("عنصراً مشفراً", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -59,5 +63,6 @@ fun SettingsScreen(
         TextButton(onClick = onBack) {
             Text("رجوع", color = KanzColors.Accent)
         }
+        Spacer(Modifier.weight(1.1f))
     }
 }

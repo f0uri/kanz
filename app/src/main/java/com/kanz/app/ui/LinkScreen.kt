@@ -54,7 +54,12 @@ fun LinkScreen(code: String?, busy: Boolean, onRetry: () -> Unit, onContinue: ()
                     color = KanzColors.Accent,
                 )
                 Spacer(Modifier.height(6.dp))
-                Text("/start " + (code ?: "......"), style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+                // An LTR isolate keeps the slash at the front of the command inside an RTL line.
+                Text(
+                    text = "\u2066/start ${code ?: "......"}\u2069",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = KanzColors.TextFaint,
+                )
             }
         }
         Spacer(Modifier.height(18.dp))

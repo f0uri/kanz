@@ -55,8 +55,9 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
     ) {
+        Spacer(Modifier.weight(0.9f))
         GlassSurface(modifier = Modifier.size(44.dp), radius = 16.dp) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Key, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(20.dp))
@@ -71,24 +72,15 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
             color = KanzColors.TextSoft,
         )
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
+        GlassField(
             value = value,
             onValueChange = { value = it; touched = true },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            textStyle = MaterialTheme.typography.titleMedium,
-            placeholder = { Text("مثال: الطنوبي 27", color = KanzColors.TextFaint) },
-            shape = RoundedCornerShape(16.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = KanzColors.Text,
-                unfocusedTextColor = KanzColors.Text,
-                focusedBorderColor = KanzColors.GlassStroke,
-                unfocusedBorderColor = KanzColors.GlassStroke,
-                cursorColor = KanzColors.Accent,
-            ),
+            hint = "مثال: الخيميائي 3",
+            masked = true,
+            keyboardType = KeyboardType.Password,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (value.isNotEmpty()) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("القوة", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
@@ -108,6 +100,7 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
                     .background(KanzColors.Accent, RoundedCornerShape(3.dp))
             )
         }
+        }
         if (touched && problem != null) {
             Spacer(Modifier.height(10.dp))
             Text(problem, style = MaterialTheme.typography.bodySmall, color = KanzColors.Warning, textAlign = TextAlign.Start)
@@ -117,12 +110,18 @@ fun PassphraseScreen(onContinue: (CharArray) -> Unit) {
             onClick = { onContinue(value.toCharArray()) },
             enabled = problem == null,
             shape = RoundedCornerShape(999.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = KanzColors.Ink),
+            colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = KanzColors.Ink,
+                    disabledContainerColor = Color(0x59FFFFFF),
+                    disabledContentColor = Color(0x990B0B0C),
+                ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(46.dp),
         ) {
             Text("متابعة", style = MaterialTheme.typography.titleMedium)
         }
+        Spacer(Modifier.weight(1.1f))
     }
 }

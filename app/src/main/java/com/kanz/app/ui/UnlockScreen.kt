@@ -54,8 +54,9 @@ fun UnlockScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
     ) {
+        Spacer(Modifier.weight(0.9f))
         GlassSurface(modifier = Modifier.size(46.dp), radius = 16.dp) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Key, contentDescription = null, tint = KanzColors.Text, modifier = Modifier.size(20.dp))
@@ -86,15 +87,12 @@ fun UnlockScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            OutlinedTextField(
+            GlassField(
                 value = passphrase,
                 onValueChange = { passphrase = it },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                textStyle = MaterialTheme.typography.titleMedium,
-                shape = RoundedCornerShape(16.dp),
-                colors = fieldColors(),
+                hint = "كلمة السر",
+                masked = true,
+                keyboardType = KeyboardType.Password,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -113,7 +111,12 @@ fun UnlockScreen(
             },
             enabled = !busy && (if (useRecovery) phrase.isNotBlank() else passphrase.isNotBlank()),
             shape = RoundedCornerShape(999.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = KanzColors.Ink),
+            colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = KanzColors.Ink,
+                    disabledContainerColor = Color(0x59FFFFFF),
+                    disabledContentColor = Color(0x990B0B0C),
+                ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(46.dp),
@@ -128,6 +131,7 @@ fun UnlockScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+        Spacer(Modifier.weight(1.1f))
     }
 }
 

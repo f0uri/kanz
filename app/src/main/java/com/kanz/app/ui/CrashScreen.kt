@@ -54,7 +54,12 @@ fun CrashScreen(report: String, onDismiss: () -> Unit) {
         Button(
             onClick = { clipboard.setText(AnnotatedString(report)) },
             shape = RoundedCornerShape(999.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = KanzColors.Ink),
+            colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = KanzColors.Ink,
+                    disabledContainerColor = Color(0x59FFFFFF),
+                    disabledContentColor = Color(0x990B0B0C),
+                ),
             modifier = Modifier.fillMaxWidth().height(46.dp),
         ) {
             Text("نسخ التقرير", style = MaterialTheme.typography.titleMedium)

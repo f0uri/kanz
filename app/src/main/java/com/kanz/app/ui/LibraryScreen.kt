@@ -66,30 +66,43 @@ fun LibraryScreen(
             ) {
                 Text("المكتبة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                 GlassSurface(radius = 999.dp) {
-                    Text(
-                        text = "${formatBytes(localBytes)} محلي · ${formatBytes(cloudBytes)} سحابة",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = KanzColors.Text,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    )
+                    RtlLine(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                        Text("محلي", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+                        Text(ltrRun(formatBytes(localBytes)), style = MaterialTheme.typography.bodySmall, color = KanzColors.Text)
+                        Text("·", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+                        Text("سحابة", style = MaterialTheme.typography.bodySmall, color = KanzColors.TextFaint)
+                        Text(ltrRun(formatBytes(cloudBytes)), style = MaterialTheme.typography.bodySmall, color = KanzColors.Text)
+                    }
                 }
             }
             if (photos.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            if (cloudCount > 0) "$cloudCount صورة في حسابك" else "لا توجد صور على الهاتف",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = KanzColors.Text,
-                            textAlign = TextAlign.Center,
-                        )
+                        if (cloudCount > 0) {
+                            RtlLine {
+                                Text(ltrRun("$cloudCount"), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                                Text("صورة في حسابك", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                            }
+                        } else {
+                            Text(
+                                "لا توجد صور على الهاتف",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = KanzColors.Text,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                         if (cloudCount > 0) {
                             Spacer(Modifier.height(14.dp))
                             Button(
                                 onClick = onRestore,
                                 enabled = restoreProgress == null,
                                 shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = KanzColors.Ink),
+                                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = KanzColors.Ink,
+                    disabledContainerColor = Color(0x59FFFFFF),
+                    disabledContentColor = Color(0x990B0B0C),
+                ),
                                 modifier = Modifier.height(46.dp),
                             ) {
                                 Text(
@@ -171,8 +184,8 @@ fun LibraryScreen(
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("جارٍ رفع $total صورة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
-                        Text("$done", style = MaterialTheme.typography.titleMedium, color = KanzColors.Accent)
+                        Text("جارٍ رفع " + ltrRun("$total") + " صورة", style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                        Text(ltrRun("$done%"), style = MaterialTheme.typography.titleMedium, color = KanzColors.Accent)
                     }
                     Spacer(Modifier.height(8.dp))
                     Box(

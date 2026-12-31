@@ -40,6 +40,10 @@ import kotlinx.coroutines.delay
 @Composable
 fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
     var confirmed by remember { mutableStateOf(false) }
+    // Set on the first tap, before any recomposition, so a fast double tap cannot start the
+    // vault creation twice: two Argon2id hashes at 64 MiB each can kill the process, and a
+    // process kill is not something a try/catch can catch.
+    var started by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
 
@@ -70,22 +74,34 @@ fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         GlassSurface(modifier = Modifier.fillMaxWidth(), radius = 22.dp, strong = true) {
             Column(Modifier.padding(16.dp)) {
-                words.chunked(3).forEachIndexed { rowIndex, row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        row.forEachIndexed { columnIndex, word ->
-                            val position = rowIndex * 3 + columnIndex + 1
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    position.toString(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = KanzColors.TextFaint,
-                                    modifier = Modifier.padding(end = 4.dp),
-                                )
-                                Text(word, style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
+                // Three columns of eight, read from the right: 1 to 8 down the right
+                // column, 9 to 16 down the middle, 17 to 24 down the left.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    (0 until 3).forEach { column ->
+                        Column(Modifier.weight(1f)) {
+                            (0 until 8).forEach { row ->
+                                val position = column * 8 + row
+                                val word = words.getOrNull(position) ?: return@forEach
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(vertical = 5.dp),
+                                ) {
+                                    Text(
+                                        text = ltrRun((position + 1).toString()),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = KanzColors.TextFaint,
+                                        modifier = Modifier.padding(end = 4.dp),
+                                    )
+                                    Text(
+                                        word,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = KanzColors.Text,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(11.dp))
                 }
             }
         }
@@ -130,10 +146,20 @@ fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
         }
         Spacer(Modifier.weight(1f))
         Button(
-            onClick = onDone,
-            enabled = confirmed && !busy,
+            onClick = {
+                if (!started) {
+                    started = true
+                    onDone()
+                }
+            },
+            enabled = confirmed && !busy && !started,
             shape = RoundedCornerShape(999.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = KanzColors.Ink),
+            colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = KanzColors.Ink,
+                    disabledContainerColor = Color(0x59FFFFFF),
+                    disabledContentColor = Color(0x990B0B0C),
+                ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(46.dp),
