@@ -16,8 +16,8 @@ android {
         applicationId = "com.kanz.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.6"
+        versionCode = 7
+        versionName = "1.0.7"
         // Google OAuth client id is public by design; it ships in the APK.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${providers.gradleProperty("kanz.googleClientId").orNull ?: ""}\"")
         // Worker base url is public; the Worker holds every secret.
@@ -93,5 +93,7 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.32.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    // Pinned so the JVM tests never try to download the Android runtime at test time.
+    testImplementation("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
