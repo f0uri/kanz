@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kanz.app.data.PhotoItem
+import com.kanz.app.data.Updater
 
 @Composable
 fun LibraryScreen(
@@ -48,8 +49,10 @@ fun LibraryScreen(
     cloudCount: Int,
     uploadProgress: Pair<Int, Int>?,
     restoreProgress: Pair<Int, Int>?,
+    update: Updater.Update?,
     onUpload: () -> Unit,
     onRestore: () -> Unit,
+    onOpenUpdate: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -123,6 +126,36 @@ fun LibraryScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+        if (update != null) {
+            GlassSurface(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = 16.dp, end = 16.dp, top = 52.dp)
+                    .fillMaxWidth(),
+                radius = 18.dp,
+                strong = true,
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "نسخة ${update.version} واجدة",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = KanzColors.Text,
+                    )
+                    Text(
+                        "نزل",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = KanzColors.Accent,
+                        modifier = Modifier.clickable { onOpenUpdate() },
+                    )
                 }
             }
         }

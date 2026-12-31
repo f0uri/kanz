@@ -42,6 +42,7 @@ import com.kanz.app.BuildConfig
 import com.kanz.app.crypto.RecoveryPhrase
 import com.kanz.app.crypto.VaultCrypto
 import com.kanz.app.data.MediaStoreSource
+import com.kanz.app.data.Updater
 import com.kanz.app.data.VaultSession
 import com.kanz.app.net.WorkerClient
 import kotlinx.coroutines.launch
@@ -67,10 +68,13 @@ fun AppRoot() {
     val client = remember { WorkerClient(BuildConfig.WORKER_BASE_URL) }
 
     LaunchedEffect(Unit) {
+        // A vault already set up on this phone opens straight to the library, offline;
+        // Google sign-in is only needed for anything that talks to the Worker.
+        val hasLocalVault = session.unlockFromDevice()
         promptUnlock(
             activity = activity,
-            onUnlocked = { stage = Stage.Welcome },
-            onCancelled = { stage = Stage.Welcome },
+            onUnlocked = { stage = if (hasLocalVault) Stage.Library else Stage.Welcome },
+            onCancelled = { stage = if (hasLocalVault) Stage.Library else Stage.Welcome },
         )
     }
 
@@ -133,6 +137,10 @@ fun AppRoot() {
                 val photos = remember { MediaStoreSource(activity).load() }
                 var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                 var restoring by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                var update by remember { mutableStateOf<Updater.Update?>(null) }
+                LaunchedEffect(Unit) {
+                    update = Updater(BuildConfig.VERSION_NAME).check()
+                }
                 LibraryScreen(
                     photos = photos,
                     localBytes = photos.sumOf { it.sizeBytes },
@@ -140,6 +148,12 @@ fun AppRoot() {
                     cloudCount = session.index.entries.size,
                     uploadProgress = progress,
                     restoreProgress = restoring,
+                    update = update,
+                    onOpenUpdate = {
+                        update?.let { info ->
+                            activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(info.downloadUrl)))
+                        }
+                    },
                     onRestore = {
                         if (restoring == null) {
                             restoring = 0 to session.index.entries.size
@@ -150,7 +164,10 @@ fun AppRoot() {
                         }
                     },
                     onUpload = {
-                        if (progress == null) {
+                        if (!client.hasToken()) {
+                            message = "سجل بجوجل باش ترفع"
+                            stage = Stage.Welcome
+                        } else if (progress == null) {
                             progress = 0 to photos.size
                             scope.launch {
                                 session.loadIndex(client)
