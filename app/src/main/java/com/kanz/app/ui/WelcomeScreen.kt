@@ -1,6 +1,7 @@
 package com.kanz.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +29,8 @@ fun WelcomeScreen(busy: Boolean, message: String?, onSignIn: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 26.dp, end = 26.dp, top = 96.dp, bottom = 40.dp),
+            .padding(start = 26.dp, end = 26.dp, top = 40.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         GlassSurface(modifier = Modifier.size(70.dp), radius = 24.dp) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -48,7 +50,7 @@ fun WelcomeScreen(busy: Boolean, message: String?, onSignIn: () -> Unit) {
             color = KanzColors.TextSoft,
             modifier = Modifier.fillMaxWidth(0.92f),
         )
-        Spacer(Modifier.weight(0.55f))
+        Spacer(Modifier.height(34.dp))
         Button(
             onClick = onSignIn,
             enabled = !busy,
