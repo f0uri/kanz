@@ -65,4 +65,5 @@
     <string name="upload_in_progress">Uploading %1$s photos</string>
     <string name="upload_failed">Upload failed. No photo was deleted.</string>
     <string name="upload_conflict">The vault changed on another device. Try again.</string>
+    <string name="restore_failed">Some photos could not be restored.</string>
 </resources>

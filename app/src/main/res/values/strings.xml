@@ -65,4 +65,5 @@
     <string name="upload_in_progress">جارٍ رفع %1$s صورة</string>
     <string name="upload_failed">تعذر الرفع. لم تُحذف أي صورة.</string>
     <string name="upload_conflict">تغيّرت الخزنة من جهاز آخر. أعد المحاولة.</string>
+    <string name="restore_failed">تعذر استعادة بعض الصور.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.kanz.app.ui
 
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.kanz.app.BuildConfig
 import com.kanz.app.KanzApp
@@ -44,6 +46,8 @@ import com.kanz.app.crypto.RecoveryPhrase
 import com.kanz.app.crypto.VaultCrypto
 import com.kanz.app.data.Deleter
 import com.kanz.app.data.MediaStoreSource
+import com.kanz.app.data.PhotoItem
+import com.kanz.app.data.StoragePermissions
 import com.kanz.app.data.Updater
 import com.kanz.app.data.VaultSession
 import com.kanz.app.net.IndexConflictException
@@ -214,13 +218,20 @@ fun AppRoot() {
                 }
 
                 Stage.Library -> {
-                    val photos = remember { MediaStoreSource(activity).load() }
+                    var photos by remember { mutableStateOf<List<PhotoItem>>(emptyList()) }
                     var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                     var restoring by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                     var update by remember { mutableStateOf<Updater.Update?>(null) }
                     var notice by remember { mutableStateOf<String?>(null) }
+                    val permissionLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestMultiplePermissions(),
+                    ) { photos = MediaStoreSource(activity).load() }
                     LaunchedEffect(Unit) {
                         update = Updater(BuildConfig.VERSION_NAME).check()
+                        val missing = StoragePermissions.required(Build.VERSION.SDK_INT)
+                            .filter { ContextCompat.checkSelfPermission(activity, it) != PackageManager.PERMISSION_GRANTED }
+                        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+                        photos = MediaStoreSource(activity).load()
                     }
                     LibraryScreen(
                         photos = photos,
@@ -263,9 +274,16 @@ fun AppRoot() {
                         onRestore = {
                             if (restoring == null) {
                                 restoring = 0 to session.index.entries.size
+                                notice = null
                                 scope.launch {
-                                    session.restoreAll(client) { done, total -> restoring = done to total }
+                                    val restored = session.restoreAll(client) { done, total -> restoring = done to total }
                                     restoring = null
+                                    val total = session.index.entries.size
+                                    notice = if (restored.getOrDefault(0) < total) {
+                                        context.getString(R.string.restore_failed)
+                                    } else {
+                                        null
+                                    }
                                 }
                             }
                         },

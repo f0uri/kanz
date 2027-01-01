@@ -2,23 +2,25 @@ package com.kanz.app.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.kanz.app.crypto.VaultCrypto
 import com.kanz.app.net.WorkerClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.Base64
 
 /**
- * Rebuilds one photo from the vault: pull its chunks back through the Worker, join them,
- * decrypt the stream on the phone, and put the result into the phone's gallery. Nothing
- * here touches the network in plaintext and nothing is written before the tag verifies.
+ * Rebuilds one photo from the vault: pulls its chunks back through the Worker, decrypts the
+ * stream on the phone, and writes the result into the phone's gallery.
+ *
+ * The chunks are decrypted straight into the gallery entry, one chunk in memory at a time, so a
+ * large video never needs its own size in cache. Nothing here touches the network in plaintext,
+ * and an entry that fails its tag is removed instead of left half-written in the gallery.
  */
 class Restorer(private val context: Context) {
 
@@ -26,36 +28,34 @@ class Restorer(private val context: Context) {
         entry: IndexEntry,
         masterKey: ByteArray,
         client: WorkerClient,
-        onProgress: (downloadedChunks: Int, totalChunks: Int) -> Unit = { _, _ -> },
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         runCatching {
             val salt = Base64.getDecoder().decode(entry.salt)
             val fileKey = VaultCrypto.fileKey(masterKey, salt)
-            val sealed = File.createTempFile("kanz-restore-in-", ".bin", context.cacheDir)
-            val plain = File.createTempFile("kanz-restore-out-", ".bin", context.cacheDir)
             try {
-                FileOutputStream(sealed).use { output ->
-                    entry.chunks.forEachIndexed { index, telegramId ->
-                        output.write(client.downloadChunk(telegramId))
-                        onProgress(index + 1, entry.chunks.size)
-                    }
+                val uri = insertGalleryEntry(entry) ?: error("gallery_insert_failed")
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        val source = ChunkDownloadStream(entry.chunks) { telegramFileId ->
+                            runBlocking { client.downloadChunk(telegramFileId) }
+                        }
+                        VaultCrypto.decryptStream(fileKey, source, output, entry.fileId.toByteArray())
+                    } ?: error("gallery_open_failed")
+                    markGalleryEntryVisible(uri)
+                    true
+                } catch (failure: Throwable) {
+                    // A photo that did not verify must not survive as a broken entry.
+                    runCatching { context.contentResolver.delete(uri, null, null) }
+                    throw failure
                 }
-                FileInputStream(sealed).use { input ->
-                    FileOutputStream(plain).use { output ->
-                        VaultCrypto.decryptStream(fileKey, input, output, entry.fileId.toByteArray())
-                    }
-                }
-                VaultCrypto.wipe(fileKey)
-                writeToGallery(plain, entry)
             } finally {
-                sealed.delete()
-                plain.delete()
+                VaultCrypto.wipe(fileKey)
             }
         }
     }
 
-    /** Puts the decrypted bytes where the phone's gallery can see them again. */
-    private fun writeToGallery(file: File, entry: IndexEntry): Boolean {
+    /** Reserves the gallery entry the decrypted stream will be written into. */
+    private fun insertGalleryEntry(entry: IndexEntry): Uri? {
         val isVideo = entry.mimeType.startsWith("video/")
         val collection = if (isVideo) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -73,15 +73,14 @@ class Restorer(private val context: Context) {
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
         }
-        val uri = context.contentResolver.insert(collection, values) ?: return false
-        context.contentResolver.openOutputStream(uri)?.use { output ->
-            file.inputStream().use { input -> input.copyTo(output) }
-        } ?: return false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            context.contentResolver.update(uri, done, null, null)
-        }
-        return true
+        return context.contentResolver.insert(collection, values)
+    }
+
+    /** Lets the gallery see the finished file. */
+    private fun markGalleryEntryVisible(uri: Uri) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        context.contentResolver.update(uri, done, null, null)
     }
 
     private fun defaultName(entry: IndexEntry, isVideo: Boolean): String {
