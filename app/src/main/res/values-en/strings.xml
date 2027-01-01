@@ -66,6 +66,6 @@
     <string name="upload_failed">Upload failed. No photo was deleted.</string>
     <string name="upload_conflict">The vault changed on another device. Try again.</string>
     <string name="restore_failed">Some photos could not be restored.</string>
-    <string name="permission_needed">Photo access is not allowed. Allow it in the app's settings.</string>
+    <string name="permission_needed">Photo access is not allowed. Allow it in the system settings for this app.</string>
     <string name="permission_open_settings">Open settings</string>
 </resources>
