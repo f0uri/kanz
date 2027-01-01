@@ -63,4 +63,6 @@
     <string name="welcome_footnote">The account only identifies you. The key stays with you.</string>
     <string name="update_available">Version %1$s is available</string>
     <string name="upload_in_progress">Uploading %1$s photos</string>
+    <string name="upload_failed">Upload failed. No photo was deleted.</string>
+    <string name="upload_conflict">The vault changed on another device. Try again.</string>
 </resources>

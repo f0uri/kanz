@@ -46,6 +46,7 @@ import com.kanz.app.data.Deleter
 import com.kanz.app.data.MediaStoreSource
 import com.kanz.app.data.Updater
 import com.kanz.app.data.VaultSession
+import com.kanz.app.net.IndexConflictException
 import com.kanz.app.net.WorkerClient
 import kotlinx.coroutines.launch
 import java.io.File
@@ -217,6 +218,7 @@ fun AppRoot() {
                     var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                     var restoring by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                     var update by remember { mutableStateOf<Updater.Update?>(null) }
+                    var notice by remember { mutableStateOf<String?>(null) }
                     LaunchedEffect(Unit) {
                         update = Updater(BuildConfig.VERSION_NAME).check()
                     }
@@ -228,16 +230,24 @@ fun AppRoot() {
                         uploadProgress = progress,
                         restoreProgress = restoring,
                         update = update,
+                        notice = notice,
                         onUpload = {
                             if (!client.hasToken()) {
                                 message = context.getString(R.string.sign_in_to_upload)
                                 stage = Stage.Welcome
                             } else if (progress == null) {
                                 progress = 0 to photos.size
+                                notice = null
                                 scope.launch {
                                     session.loadIndex(client)
                                     val uploaded = session.uploadAll(photos, client) { done, total -> progress = done to total }
                                     progress = null
+                                    notice = when {
+                                        uploaded.isSuccess -> null
+                                        uploaded.exceptionOrNull() is IndexConflictException ->
+                                            context.getString(R.string.upload_conflict)
+                                        else -> context.getString(R.string.upload_failed)
+                                    }
                                     if (uploaded.isSuccess) {
                                         val uris = photos.map { it.uri }
                                         val sender = Deleter.deleteRequest(activity, uris)

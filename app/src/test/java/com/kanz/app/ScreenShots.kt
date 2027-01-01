@@ -120,6 +120,24 @@ class ScreenShots {
         SettingsScreen(version = "1.0.6", cloudCount = 3482, onSignOut = {}, onForgetPhone = {}, onBack = {})
     }
 
+    @Test
+    fun uploadFailed() = shoot("11-upload-failed") {
+        LibraryScreen(
+            photos = emptyList(),
+            localBytes = 2_400_000_000,
+            cloudBytes = 18L * 1024 * 1024 * 1024,
+            cloudCount = 3482,
+            uploadProgress = null,
+            restoreProgress = null,
+            update = null,
+            notice = androidx.compose.ui.res.stringResource(R.string.upload_failed),
+            onUpload = {},
+            onRestore = {},
+            onOpenUpdate = {},
+            onOpenSettings = {},
+        )
+    }
+
     private fun wordlist(): List<String> {
         val stream = javaClass.classLoader!!.getResourceAsStream("bip39-english.txt") ?: error("wordlist missing")
         return RecoveryPhrase.loadWordlist(stream.bufferedReader().readText())

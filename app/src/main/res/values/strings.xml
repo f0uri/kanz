@@ -63,4 +63,6 @@
     <string name="welcome_footnote">الحساب للتعريف فقط. المفتاح يبقى معك.</string>
     <string name="update_available">الإصدار %1$s متوفر</string>
     <string name="upload_in_progress">جارٍ رفع %1$s صورة</string>
+    <string name="upload_failed">تعذر الرفع. لم تُحذف أي صورة.</string>
+    <string name="upload_conflict">تغيّرت الخزنة من جهاز آخر. أعد المحاولة.</string>
 </resources>

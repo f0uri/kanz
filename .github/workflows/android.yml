@@ -51,6 +51,14 @@ jobs:
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
 
+      - name: Keep the rendered screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanz-screens
+          path: app/build/screenshots
+          if-no-files-found: ignore
+
       - name: Assemble release
         run: gradle :app:assembleRelease --no-daemon
 

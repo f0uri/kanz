@@ -18,6 +18,7 @@ class VaultSession(private val context: Context) {
     private val deviceKeyStore = DeviceKeyStore()
     private val masterKeyFile = File(context.filesDir, "master.bin")
     private val indexFile = File(context.filesDir, "index.bin")
+    private val indexVersionFile = File(context.filesDir, "index.version")
 
     @Volatile
     var masterKey: ByteArray? = null
@@ -26,6 +27,11 @@ class VaultSession(private val context: Context) {
     /** The encrypted library index, decrypted in memory while the vault is open. */
     @Volatile
     var index: VaultIndex = VaultIndex()
+        private set
+
+    /** The version of [index] on the relay, so a write never lands on top of another phone's. */
+    @Volatile
+    var indexVersion: Long = 0L
         private set
 
     @Volatile
@@ -95,28 +101,51 @@ class VaultSession(private val context: Context) {
         val master = masterKey ?: return false
         if (!indexFile.exists()) return false
         index = IndexCodec.decode(deviceKeyStore.open(indexFile.readBytes()), master)
+        indexVersion = if (indexVersionFile.exists()) indexVersionFile.readText().toLongOrNull() ?: 0L else 0L
         uploadedBytes = index.entries.sumOf { it.sizeBytes }
         true
     }.getOrDefault(false)
 
     private fun saveIndexLocally() {
         val master = masterKey ?: return
-        runCatching { indexFile.writeBytes(deviceKeyStore.seal(IndexCodec.encode(index, master))) }
+        runCatching {
+            indexFile.writeBytes(deviceKeyStore.seal(IndexCodec.encode(index, master)))
+            indexVersionFile.writeText(indexVersion.toString())
+        }
     }
 
     suspend fun loadIndex(client: WorkerClient): Result<Unit> = runCatching {
         val master = masterKey ?: error("locked")
         val blob = client.getIndex()
-        index = if (blob == null) VaultIndex() else IndexCodec.decode(blob, master)
+        index = if (blob == null) VaultIndex() else IndexCodec.decode(blob.bytes, master)
+        indexVersion = blob?.version ?: 0L
         uploadedBytes = index.entries.sumOf { it.sizeBytes }
         saveIndexLocally()
     }
 
+    /**
+     * Publishes the index with the version it was built on. When another phone published first
+     * the relay answers 409, so this reloads that copy, merges this phone's entries into it and
+     * retries once; a second conflict fails the save instead of dropping the other phone's entry.
+     */
     suspend fun saveIndex(client: WorkerClient): Result<Unit> = runCatching {
         val master = masterKey ?: error("locked")
-        client.putIndex(IndexCodec.encode(index, master))
+        val published = indexSync(client, master).publish(index, indexVersion).getOrThrow()
+        index = published.index
+        indexVersion = published.version
         saveIndexLocally()
     }
+
+    private fun indexSync(client: WorkerClient, master: ByteArray): IndexSync = IndexSync(
+        encode = { value -> IndexCodec.encode(value, master) },
+        decode = { blob -> IndexCodec.decode(blob, master) },
+        remote = object : IndexSync.Remote {
+            override suspend fun fetch(): IndexSync.RemoteIndex? =
+                client.getIndex()?.let { IndexSync.RemoteIndex(it.bytes, it.version) }
+
+            override suspend fun publish(blob: ByteArray, version: Long): Long = client.putIndex(blob, version)
+        },
+    )
 
     /** Encrypts and uploads every item, then publishes the index once at the end. */
     suspend fun uploadAll(

@@ -6,13 +6,11 @@ compatibility_date = "2026-01-01"
 name = "VAULT"
 class_name = "VaultStore"
 
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["VaultStore"]
+# VaultStore was created by the first deploy (migration tag v1) and exists on the live script, so
+# later deploys carry no migration entry: re-sending that tag fails with 10074. A new Durable
+# Object class needs its own [[migrations]] entry here.
 
-[vars]
-GOOGLE_CLIENT_ID = "pending-oauth-client"
-
-# Secrets, set with `wrangler secret put`, never in this file:
-#   TELEGRAM_BOT_TOKEN       the bot token from BotFather
-#   TELEGRAM_WEBHOOK_SECRET  random string Telegram must send back on webhook calls
+# Nothing below belongs in this file. Supplied at deploy time, never committed:
+#   GOOGLE_CLIENT_ID         `wrangler deploy --var GOOGLE_CLIENT_ID:<web client id>`
+#   TELEGRAM_BOT_TOKEN       `wrangler secret put` - the bot token from BotFather
+#   TELEGRAM_WEBHOOK_SECRET  `wrangler secret put` - the string Telegram sends back on webhook calls

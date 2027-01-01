@@ -52,6 +52,7 @@ fun LibraryScreen(
     uploadProgress: Pair<Int, Int>?,
     restoreProgress: Pair<Int, Int>?,
     update: Updater.Update?,
+    notice: String? = null,
     onUpload: () -> Unit,
     onRestore: () -> Unit,
     onOpenUpdate: () -> Unit,
@@ -76,6 +77,16 @@ fun LibraryScreen(
                         Text(ltrRun(formatBytes(cloudBytes)), style = MaterialTheme.typography.bodySmall, color = KanzColors.Text)
                     }
                 }
+            }
+            if (notice != null) {
+                Text(
+                    notice,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = KanzColors.Warning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 2.dp),
+                )
             }
             if (photos.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

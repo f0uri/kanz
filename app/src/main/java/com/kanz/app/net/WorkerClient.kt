@@ -17,6 +17,11 @@ import java.util.concurrent.TimeUnit
  * and never returns anything but ciphertext and opaque Telegram file ids.
  */
 class WorkerClient(private val baseUrl: String) {
+    companion object {
+        /** The relay reports and expects the index version in this header. */
+        const val INDEX_VERSION_HEADER = "x-kanz-index-version"
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -41,6 +46,9 @@ class WorkerClient(private val baseUrl: String) {
 
     @Serializable
     data class ChunkReceipt(val telegramFileId: String, val bytes: Long)
+
+    /** The encrypted index as the relay holds it, with the version the next write must match. */
+    data class IndexBlob(val bytes: ByteArray, val version: Long)
 
     suspend fun startLink(): LinkStart = withContext(Dispatchers.IO) {
         val request = authorized("/v1/link/start").post(ByteArray(0).toRequestBody(null)).build()
@@ -69,21 +77,34 @@ class WorkerClient(private val baseUrl: String) {
         execute(request) { Unit }
     }
 
-    suspend fun getIndex(): ByteArray? = withContext(Dispatchers.IO) {
+    suspend fun getIndex(): IndexBlob? = withContext(Dispatchers.IO) {
         val request = authorized("/v1/index").get().build()
         val response = http.newCall(request).execute()
         response.use {
             if (it.code == 404) return@withContext null
             if (!it.isSuccessful) throw IOException("index_fetch_failed_${it.code}")
-            it.body?.bytes()
+            val bytes = it.body?.bytes() ?: throw IOException("empty_index_blob")
+            IndexBlob(bytes, it.header(INDEX_VERSION_HEADER)?.toLongOrNull() ?: 0L)
         }
     }
 
-    suspend fun putIndex(blob: ByteArray) = withContext(Dispatchers.IO) {
+    /**
+     * Publishes the index over [version] and returns the version the relay now holds. A 409 means
+     * another phone wrote first and is raised as [IndexConflictException], never as a plain failure.
+     */
+    suspend fun putIndex(blob: ByteArray, version: Long): Long = withContext(Dispatchers.IO) {
         val request = authorized("/v1/index")
+            .header(INDEX_VERSION_HEADER, version.toString())
             .put(blob.toRequestBody("application/octet-stream".toMediaType()))
             .build()
-        execute(request) { Unit }
+        val response = http.newCall(request).execute()
+        response.use {
+            val serverVersion = it.header(INDEX_VERSION_HEADER)?.toLongOrNull()
+            if (it.code == 409) throw IndexConflictException(serverVersion ?: -1L)
+            val body = it.body?.string().orEmpty()
+            if (!it.isSuccessful) throw IOException("worker_${it.code}: ${body.take(200)}")
+            serverVersion ?: (version + 1)
+        }
     }
 
     suspend fun uploadChunk(fileId: String, chunkIndex: Int, ciphertext: ByteArray): String =
@@ -128,3 +149,10 @@ class WorkerClient(private val baseUrl: String) {
         }
     }
 }
+
+/**
+ * The relay holds a different index version than the one this write was based on, which means
+ * another phone published first. [serverVersion] is the version the relay holds now, or -1 when
+ * it did not say.
+ */
+class IndexConflictException(val serverVersion: Long) : IOException("index_conflict_$serverVersion")

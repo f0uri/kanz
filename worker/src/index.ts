@@ -7,9 +7,13 @@
  *
  * KV layout (all values are opaque blobs unless noted):
  *   key:<sub>        wrapped master key (passphrase wrapper and recovery wrapper)
- *   index:<sub>      encrypted library index
+ *   index_v2:<sub>   { version, value } - the encrypted library index and the counter beside it
+ *   index:<sub>      the encrypted index as written before the counter existed (read, never written)
  *   meta:<sub>       { chatId, createdAt }
  *   link:<code>      { sub, expiresAt } while a Telegram link is pending
+ *
+ * The index counter is what keeps two phones on one account from overwriting each other: a
+ * write states the version it was built on and is refused when the stored version moved on.
  */
 
 export interface Env {
@@ -20,19 +24,24 @@ export interface Env {
 }
 
 const MAX_CHUNK_BYTES = 16 * 1024 * 1024;
+const MAX_INDEX_BYTES = 20 * 1024 * 1024;
+const INDEX_KEY = "index_v2";
+const LEGACY_INDEX_KEY = "index";
+const INDEX_VERSION_HEADER = "x-kanz-index-version";
 const TOKENINFO = "https://oauth2.googleapis.com/tokeninfo?id_token=";
 const TG = "https://api.telegram.org/bot";
 
 type Authed = { sub: string };
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extraHeaders },
   });
 }
 
 async function authenticate(req: Request, env: Env): Promise<Authed | Response> {
+  if (!env.GOOGLE_CLIENT_ID) return json({ error: "worker_misconfigured" }, 500);
   const header = req.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) return json({ error: "missing_token" }, 401);
@@ -60,8 +69,14 @@ async function telegram(env: Env, method: string, body: FormData | Record<string
 type VaultOp =
   | { op: "get"; key: string }
   | { op: "put"; key: string; value: string }
+  | { op: "indexGet" }
+  | { op: "indexPut"; value: string; expectedVersion: number }
   | { op: "linkCreate"; code: string; sub: string; expiresAt: number }
   | { op: "linkResolve"; code: string; chatId: number };
+
+type IndexState = { version: number; value: string | null };
+type IndexEnvelope = { version: number; value: string };
+type IndexWrite = { conflict: boolean; version: number };
 
 function vaultStub(env: Env, sub: string): DurableObjectStub {
   return env.VAULT.get(env.VAULT.idFromName(sub));
@@ -81,6 +96,18 @@ async function vaultGet(env: Env, sub: string, key: string): Promise<Response> {
 async function vaultPut(env: Env, sub: string, key: string, value: string): Promise<void> {
   const res = await vaultCall(env, sub, { op: "put", key, value });
   if (!res.ok) throw new Error("vault_put_failed");
+}
+
+async function vaultIndexGet(env: Env, sub: string): Promise<IndexState> {
+  const res = await vaultCall(env, sub, { op: "indexGet" });
+  if (!res.ok) throw new Error("vault_index_get_failed");
+  return (await res.json()) as IndexState;
+}
+
+async function vaultIndexPut(env: Env, sub: string, value: string, expectedVersion: number): Promise<IndexWrite> {
+  const res = await vaultCall(env, sub, { op: "indexPut", value, expectedVersion });
+  if (res.status !== 409 && !res.ok) throw new Error("vault_index_put_failed");
+  return (await res.json()) as IndexWrite;
 }
 
 async function chatFor(env: Env, sub: string): Promise<number | null> {
@@ -140,8 +167,40 @@ export class VaultStore {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS links (code TEXT PRIMARY KEY, sub TEXT NOT NULL, expires_at INTEGER NOT NULL)`);
   }
 
+  /** The index and its counter as stored, counting a pre-counter index as version 1. */
+  private indexState(): IndexState {
+    for (const row of this.sql.exec<{ v: string }>("SELECT v FROM kv WHERE k = ?", INDEX_KEY)) {
+      try {
+        const envelope = JSON.parse(row.v) as IndexEnvelope;
+        if (typeof envelope.version === "number" && typeof envelope.value === "string") {
+          return { version: envelope.version, value: envelope.value };
+        }
+      } catch {
+        // Not an envelope, so fall through and treat what is stored as a legacy blob.
+      }
+    }
+    for (const row of this.sql.exec<{ v: string }>("SELECT v FROM kv WHERE k = ?", LEGACY_INDEX_KEY)) {
+      return { version: 1, value: row.v };
+    }
+    return { version: 0, value: null };
+  }
+
   async fetch(req: Request): Promise<Response> {
     const op = (await req.json()) as VaultOp;
+    if (op.op === "indexGet") {
+      return json(this.indexState() satisfies IndexState);
+    }
+    if (op.op === "indexPut") {
+      const current = this.indexState();
+      if (op.expectedVersion !== current.version) {
+        return json({ conflict: true, version: current.version } satisfies IndexWrite, 409);
+      }
+      const next = current.version + 1;
+      const envelope: IndexEnvelope = { version: next, value: op.value };
+      this.sql.exec("INSERT OR REPLACE INTO kv (k, v, updated_at) VALUES (?, ?, ?)", INDEX_KEY, JSON.stringify(envelope), Date.now());
+      this.sql.exec("DELETE FROM kv WHERE k = ?", LEGACY_INDEX_KEY);
+      return json({ conflict: false, version: next } satisfies IndexWrite);
+    }
     if (op.op === "get") {
       for (const row of this.sql.exec<{ v: string }>("SELECT v FROM kv WHERE k = ?", op.key)) {
         return new Response(row.v, { headers: { "content-type": "text/plain" } });
@@ -234,16 +293,44 @@ export default {
 
     if (path === "/v1/index") {
       if (req.method === "GET") {
-        const res = await vaultGet(env, sub, "index");
-        if (res.status === 404) return json({ error: "no_index" }, 404);
-        const bytes = fromBase64(await res.text());
-        return new Response(bytes, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
+        const state = await vaultIndexGet(env, sub);
+        if (state.value === null) {
+          return json(
+            { error: "no_index", version: state.version },
+            404,
+            { [INDEX_VERSION_HEADER]: String(state.version) },
+          );
+        }
+        return new Response(fromBase64(state.value), {
+          headers: {
+            "content-type": "application/octet-stream",
+            "cache-control": "no-store",
+            [INDEX_VERSION_HEADER]: String(state.version),
+          },
+        });
       }
       if (req.method === "PUT") {
+        const rawVersion = req.headers.get(INDEX_VERSION_HEADER);
+        if (rawVersion === null || !/^\d+$/.test(rawVersion.trim())) {
+          return json({ error: "missing_index_version" }, 400);
+        }
+        const expectedVersion = Number(rawVersion.trim());
+        if (!Number.isSafeInteger(expectedVersion)) return json({ error: "bad_index_version" }, 400);
         const body = await req.arrayBuffer();
-        if (body.byteLength === 0 || body.byteLength > 20 * 1024 * 1024) return json({ error: "bad_index_blob" }, 400);
-        await vaultPut(env, sub, "index", toBase64(body));
-        return json({ ok: true, bytes: body.byteLength });
+        if (body.byteLength === 0 || body.byteLength > MAX_INDEX_BYTES) return json({ error: "bad_index_blob" }, 400);
+        const written = await vaultIndexPut(env, sub, toBase64(body), expectedVersion);
+        if (written.conflict) {
+          return json(
+            { error: "index_conflict", version: written.version },
+            409,
+            { [INDEX_VERSION_HEADER]: String(written.version) },
+          );
+        }
+        return json(
+          { ok: true, version: written.version, bytes: body.byteLength },
+          200,
+          { [INDEX_VERSION_HEADER]: String(written.version) },
+        );
       }
     }
 
@@ -253,7 +340,8 @@ export default {
       const form = await req.formData();
       const fileId = String(form.get("fileId") ?? "");
       const chunkIndex = String(form.get("chunkIndex") ?? "");
-      const blob = form.get("blob");
+      // workers-types declares FormData.get as string|null only; a file part arrives as a File at runtime.
+      const blob: unknown = form.get("blob");
       if (!fileId || !chunkIndex || !(blob instanceof File)) return json({ error: "bad_request" }, 400);
       if (blob.size === 0 || blob.size > MAX_CHUNK_BYTES) return json({ error: "bad_chunk_size" }, 400);
       const outbound = new FormData();

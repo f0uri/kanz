@@ -16,8 +16,8 @@ android {
         applicationId = "com.kanz.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.7"
+        versionCode = 8
+        versionName = "1.0.8"
         // Google OAuth client id is public by design; it ships in the APK.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${providers.gradleProperty("kanz.googleClientId").orNull ?: ""}\"")
         // Worker base url is public; the Worker holds every secret.
