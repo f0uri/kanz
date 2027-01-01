@@ -49,7 +49,8 @@ jobs:
           PROPS
 
       - name: Unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon
+        # record=true writes the rendered PNGs so they can be checked before a release
+        run: gradle :app:testDebugUnitTest --no-daemon -Proborazzi.test.record=true
 
       - name: Keep the rendered screens
         if: always()
