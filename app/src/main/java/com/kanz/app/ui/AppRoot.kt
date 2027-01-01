@@ -1,6 +1,9 @@
 package com.kanz.app.ui
 
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -23,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.kanz.app.R
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,10 +39,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.fragment.app.FragmentActivity
 import com.kanz.app.BuildConfig
 import com.kanz.app.KanzApp
@@ -65,6 +72,12 @@ private sealed interface Stage {
     data object Library : Stage
     data object Settings : Stage
 }
+
+/** The storage permissions this device has not granted yet. */
+private fun missingMediaPermissions(activity: android.app.Activity): List<String> =
+    StoragePermissions.missing(Build.VERSION.SDK_INT) { permission ->
+        ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED
+    }
 
 @Composable
 fun AppRoot() {
@@ -223,14 +236,36 @@ fun AppRoot() {
                     var restoring by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                     var update by remember { mutableStateOf<Updater.Update?>(null) }
                     var notice by remember { mutableStateOf<String?>(null) }
+                    var permissionDenied by remember { mutableStateOf(false) }
+                    var askedForPermission by remember { mutableStateOf(false) }
                     val permissionLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestMultiplePermissions(),
-                    ) { photos = MediaStoreSource(activity).load() }
+                    ) {
+                        permissionDenied = missingMediaPermissions(activity).isNotEmpty()
+                        photos = MediaStoreSource(activity).load()
+                    }
+                    // Coming back from the system settings page has to re-check, or a granted
+                    // permission would keep showing the denied state.
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    DisposableEffect(lifecycleOwner) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                permissionDenied = missingMediaPermissions(activity).isNotEmpty()
+                                photos = MediaStoreSource(activity).load()
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
                     LaunchedEffect(Unit) {
                         update = Updater(BuildConfig.VERSION_NAME).check()
-                        val missing = StoragePermissions.required(Build.VERSION.SDK_INT)
-                            .filter { ContextCompat.checkSelfPermission(activity, it) != PackageManager.PERMISSION_GRANTED }
-                        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+                        val missing = missingMediaPermissions(activity)
+                        permissionDenied = missing.isNotEmpty()
+                        // Asked once: after a refusal the screen offers the settings page instead.
+                        if (missing.isNotEmpty() && !askedForPermission) {
+                            askedForPermission = true
+                            permissionLauncher.launch(missing.toTypedArray())
+                        }
                         photos = MediaStoreSource(activity).load()
                     }
                     LibraryScreen(
@@ -242,6 +277,7 @@ fun AppRoot() {
                         restoreProgress = restoring,
                         update = update,
                         notice = notice,
+                        permissionDenied = permissionDenied,
                         onUpload = {
                             if (!client.hasToken()) {
                                 message = context.getString(R.string.sign_in_to_upload)
@@ -295,6 +331,14 @@ fun AppRoot() {
                             }
                         },
                         onOpenSettings = { stage = Stage.Settings },
+                        onOpenSystemSettings = {
+                            activity.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", activity.packageName, null),
+                                )
+                            )
+                        },
                     )
                 }
 

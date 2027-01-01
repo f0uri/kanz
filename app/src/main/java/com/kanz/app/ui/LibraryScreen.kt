@@ -53,10 +53,12 @@ fun LibraryScreen(
     restoreProgress: Pair<Int, Int>?,
     update: Updater.Update?,
     notice: String? = null,
+    permissionDenied: Boolean = false,
     onUpload: () -> Unit,
     onRestore: () -> Unit,
     onOpenUpdate: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSystemSettings: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -96,6 +98,14 @@ fun LibraryScreen(
                                 Text(ltrRun("$cloudCount"), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                                 Text(stringResource(R.string.library_counter_label), style = MaterialTheme.typography.titleMedium, color = KanzColors.Text)
                             }
+                        } else if (permissionDenied) {
+                            Text(
+                                stringResource(R.string.permission_needed),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = KanzColors.Text,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                            )
                         } else {
                             Text(
                                 stringResource(R.string.library_empty),
@@ -120,6 +130,23 @@ fun LibraryScreen(
                             ) {
                                 Text(
                                     restoreProgress?.let { (done, total) -> ltrRun("$done / $total") } ?: stringResource(R.string.restore_action),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
+                        }
+                        if (permissionDenied) {
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = onOpenSystemSettings,
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = KanzColors.Ink,
+                                ),
+                                modifier = Modifier.height(46.dp),
+                            ) {
+                                Text(
+                                    stringResource(R.string.permission_open_settings),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                             }

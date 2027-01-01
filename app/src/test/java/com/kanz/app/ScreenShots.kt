@@ -138,6 +138,25 @@ class ScreenShots {
         )
     }
 
+    @Test
+    fun permissionDenied() = shoot("12-permission-denied") {
+        LibraryScreen(
+            photos = emptyList(),
+            localBytes = 0,
+            cloudBytes = 18L * 1024 * 1024 * 1024,
+            cloudCount = 0,
+            uploadProgress = null,
+            restoreProgress = null,
+            update = null,
+            permissionDenied = true,
+            onUpload = {},
+            onRestore = {},
+            onOpenUpdate = {},
+            onOpenSettings = {},
+            onOpenSystemSettings = {},
+        )
+    }
+
     private fun wordlist(): List<String> {
         val stream = javaClass.classLoader!!.getResourceAsStream("bip39-english.txt") ?: error("wordlist missing")
         return RecoveryPhrase.loadWordlist(stream.bufferedReader().readText())

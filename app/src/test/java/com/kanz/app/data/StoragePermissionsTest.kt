@@ -37,6 +37,19 @@ class StoragePermissionsTest {
     }
 
     @Test
+    fun `missing reports only what the device has not granted`() {
+        assertEquals(
+            listOf(StoragePermissions.WRITE_EXTERNAL_STORAGE),
+            StoragePermissions.missing(26) { it == StoragePermissions.READ_EXTERNAL_STORAGE },
+        )
+        assertEquals(emptyList<String>(), StoragePermissions.missing(33) { true })
+        assertEquals(
+            listOf(StoragePermissions.READ_MEDIA_IMAGES, StoragePermissions.READ_MEDIA_VIDEO),
+            StoragePermissions.missing(33) { false },
+        )
+    }
+
+    @Test
     fun `every permission the app can ask for is declared`() {
         val declared = declaredPermissions()
         val asked = (26..36).flatMap { StoragePermissions.required(it) }.toSet()

@@ -66,4 +66,6 @@
     <string name="upload_failed">تعذر الرفع. لم تُحذف أي صورة.</string>
     <string name="upload_conflict">تغيّرت الخزنة من جهاز آخر. أعد المحاولة.</string>
     <string name="restore_failed">تعذر استعادة بعض الصور.</string>
+    <string name="permission_needed">الوصول للصور غير مسموح. سمّح به من إعدادات التطبيق.</string>
+    <string name="permission_open_settings">فتح الإعدادات</string>
 </resources>

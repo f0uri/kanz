@@ -20,6 +20,9 @@ object StoragePermissions {
     /** Android 10 made writes to the gallery go through MediaStore without a permission. */
     const val WRITE_PERMISSION_MAX_SDK = 29
 
+    /** What is still missing, given what the device has already granted. */
+    fun missing(sdk: Int, granted: (String) -> Boolean): List<String> = required(sdk).filterNot(granted)
+
     fun required(sdk: Int): List<String> = when {
         sdk >= MEDIA_PERMISSIONS_SDK -> listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
         sdk >= WRITE_PERMISSION_MAX_SDK -> listOf(READ_EXTERNAL_STORAGE)
