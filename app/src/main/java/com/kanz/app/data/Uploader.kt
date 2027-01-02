@@ -23,6 +23,9 @@ class Uploader(private val context: Context) {
         const val CHUNK_BYTES = 16 * 1024 * 1024
     }
 
+    /** Shared for the whole batch: the Bot API limit is per chat, not per photo. */
+    private val pacer = UploadPacer()
+
     suspend fun upload(
         item: PhotoItem,
         masterKey: ByteArray,
@@ -35,6 +38,7 @@ class Uploader(private val context: Context) {
             // The sink runs on this IO thread, so blocking it while one chunk uploads cannot
             // starve the coroutine that is waiting for that upload.
             val sink = ChunkUploadSink { index, chunk ->
+                pacer.awaitSlot()
                 runBlocking { client.uploadChunk(fileId, index, chunk) }
             }
             try {

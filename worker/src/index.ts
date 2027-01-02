@@ -55,15 +55,52 @@ async function authenticate(req: Request, env: Env): Promise<Authed | Response> 
   return { sub: claims.sub };
 }
 
-async function telegram(env: Env, method: string, body: FormData | Record<string, unknown>): Promise<any> {
-  const res = await fetch(`${TG}${env.TELEGRAM_BOT_TOKEN}/${method}`, {
-    method: "POST",
-    body: body instanceof FormData ? body : JSON.stringify(body),
-    headers: body instanceof FormData ? undefined : { "content-type": "application/json" },
-  });
-  const payload = (await res.json()) as { ok: boolean; result?: unknown; description?: string };
-  if (!payload.ok) throw new Error(`telegram_${method}_failed: ${payload.description ?? res.status}`);
-  return payload.result;
+type TelegramPayload = {
+  ok: boolean;
+  result?: unknown;
+  description?: string;
+  error_code?: number;
+  parameters?: { retry_after?: number };
+};
+
+/** The Bot API asks for no more than one message per second in a single chat. */
+const FLOOD_RETRIES = 2;
+/** Longer than this and the app's request would time out before the retry could land. */
+const MAX_FLOOD_WAIT_SECONDS = 25;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Calls a Bot API method, sitting out flood control.
+ *
+ * A 429 carries the wait in parameters.retry_after (ResponseParameters: "the number of seconds
+ * left to wait before the request can be repeated"). Without this, one document too many broke
+ * the whole upload: the chunks already sent stayed in Telegram and the photo never reached the
+ * index. A window longer than the client will wait is reported instead of slept through.
+ */
+export async function telegram(env: Env, method: string, body: FormData | Record<string, unknown>): Promise<any> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`${TG}${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+      method: "POST",
+      body: body instanceof FormData ? body : JSON.stringify(body),
+      headers: body instanceof FormData ? undefined : { "content-type": "application/json" },
+    });
+    const payload = (await res.json()) as TelegramPayload;
+    if (payload.ok) return payload.result;
+
+    const flooded = payload.error_code === 429 || res.status === 429;
+    const retryAfter = payload.parameters?.retry_after;
+    if (flooded && attempt < FLOOD_RETRIES) {
+      if (typeof retryAfter !== "number" || !Number.isFinite(retryAfter) || retryAfter > MAX_FLOOD_WAIT_SECONDS) {
+        throw new Error(`telegram_${method}_flood_wait: ${retryAfter ?? "unknown"}s`);
+      }
+      await sleep(Math.max(retryAfter, 1) * 1000);
+      continue;
+    }
+    throw new Error(`telegram_${method}_failed: ${payload.description ?? res.status}`);
+  }
 }
 
 type VaultOp =
