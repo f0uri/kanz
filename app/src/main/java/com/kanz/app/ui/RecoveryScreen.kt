@@ -1,5 +1,11 @@
 package com.kanz.app.ui
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,9 +41,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+
+/**
+ * The 24 words as a clipboard entry the system may not show on screen.
+ *
+ * From Android 13 the clipboard draws a preview of whatever was copied, which would put the
+ * whole recovery phrase on screen in front of anyone watching or recording. The entry is marked
+ * sensitive instead, so the system hides it.
+ */
+internal fun recoveryClip(words: List<String>, sdk: Int = Build.VERSION.SDK_INT): ClipData {
+    val clip = ClipData.newPlainText("kanz", words.joinToString(" "))
+    if (sdk >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+    return clip
+}
 
 @Composable
 fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
@@ -48,6 +72,7 @@ fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
     var started by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     // The words may leave the screen by an explicit copy, never by a screenshot.
     // The clipboard is emptied a minute after the copy and again when this screen closes.
@@ -109,7 +134,10 @@ fun RecoveryScreen(words: List<String>, busy: Boolean, onDone: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         TextButton(onClick = {
-            clipboard.setText(AnnotatedString(words.joinToString(" ")))
+            // The platform clipboard, not the Compose helper, because only it can carry the
+            // sensitive flag that keeps the phrase out of the Android 13 clipboard preview.
+            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            manager.setPrimaryClip(recoveryClip(words))
             copied = true
         }) {
             Text(
